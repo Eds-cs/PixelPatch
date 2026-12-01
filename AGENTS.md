@@ -1051,6 +1051,38 @@ Passwords use:
 bcryptjs
 ```
 
+## Signing up and signing in (since 2026-12-01)
+
+* **Adults only:** every client account must be 18 or older (agreed
+  2026-12-01). `checkBirthdate` in `server/utils/birthdate.js` (mirror:
+  `lib/birthdate.js`) is checked on register and on "Finish setting up";
+  the date picker doesn't offer later dates.
+* **Email sign-up** (`app/(auth)/signup.jsx`) is one question per screen:
+  name, birthday, barangay, mobile, email (`POST /auth/signup/start` sends
+  the code; disposable and non-existent domains are refused by
+  `accountEmailProblem` in `server/utils/emailChecks.js`), code
+  (`POST /auth/signup/verify` checks it without using it up), then password
+  and terms (`POST /auth/register` checks the code again). Server errors
+  carry `field`, and the screen jumps to that step.
+* **Google** (`components/GoogleSignInButton.jsx`, on sign-in and sign-up):
+  `POST /auth/google-login` only accepts an email Google has verified and
+  creates a role 1 account with no password (`password_hash = ''`). Web
+  needs `WebBrowser.maybeCompleteAuthSession()` in `app/_layout.jsx`.
+* **Finish setting up** (`app/complete-profile.jsx`): login, Google and
+  `GET /auth/session` return `user.missing_profile` (`birthdate`, `phone`,
+  `address`; client accounts only, `server/utils/accountProfile.js`). While
+  it isn't empty the root layout keeps the client on this screen, which
+  saves only what's missing (`POST /auth/complete-profile`).
+* User objects sent to the app come from `publicUser` (never the password
+  hash). `lib/auth.jsx` `refreshSession` now refreshes the stored user on
+  every app start, not only when the role changed.
+* **Code emails** (sign-up, password reset, business email) share one
+  design: `codeEmail` in `server/utils/codeEmail.js` (HTML plus a plain-text
+  copy, the code in the subject). Use it for any new one-time-code email.
+* **Terms and Privacy** text lives in `lib/policies/client.js`; sign-in and
+  sign-up show it in a pop-up (`PolicyModal`), and `/terms` and `/privacy`
+  stay as public pages (Google's sign-in setup needs a privacy policy URL).
+
 ## Suspended accounts (since 2026-11-24)
 
 An admin can suspend an account (`users.suspended_at`, `suspended_reason`,
@@ -2685,7 +2717,7 @@ first_name      varchar(100) NOT NULL
 middle_name     varchar(255) NULL
 last_name       varchar(255) NOT NULL
 suffix          varchar(50) NULL
-birthdate       date NULL      (not collected by the app; nullable since 2026-11-16)
+birthdate       date NULL      (required at sign-up, 18+; NULL for Google accounts until "Finish setting up")
 email           varchar(100) NOT NULL UNIQUE
 phone           varchar(20) NULL   (optional; nullable since 2026-11-16)
 password_hash   varchar(255) NOT NULL

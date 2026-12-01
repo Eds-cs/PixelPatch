@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import * as WebBrowser from "expo-web-browser";
 
 import { AuthProvider, useAuth } from "../lib/auth";
 import { SocketProvider } from "../lib/socket";
@@ -17,6 +18,12 @@ import StaffInviteBanner from "../components/StaffInviteBanner";
 import { StaffProvider, useStaff } from "../lib/staff";
 
 import { SHOW_BACK_BUTTONS } from "../lib/navigation";
+
+// Google sign-in on the web opens a pop-up that comes back to this app. This
+// passes the result to the window that opened it and closes the pop-up;
+// without it the pop-up just loads PixelPatch and sign-in never finishes.
+// Does nothing on phones or on a normal page load.
+WebBrowser.maybeCompleteAuthSession();
 // The app opens on the home page. Without this, the phone apps open the first
 // screen listed below, the sign-in group, because the start address is just "/".
 export const unstable_settings = { initialRouteName: "(tabs)" };
@@ -46,8 +53,13 @@ function safeRedirect(value) {
 }
 // Shared informational screens an admin may still open outside the portal.
 const ADMIN_SHARED = ["settings", "help", "about", "terms", "privacy"];
-// Screens a client without a Zamboanga City address may still open.
-const NO_ADDRESS_ALLOWED = ["addresses", "settings", "help", "about", "terms", "privacy"];
+// "Finish setting up" (birthday, phone, address a Google account still needs),
+// and the pages a client may open before finishing it.
+const COMPLETE_PROFILE = "complete-profile";
+// Screens a client without a Zamboanga City address may still open
+// ("Finish setting up" asks for one itself).
+const NO_ADDRESS_ALLOWED = ["addresses", COMPLETE_PROFILE, "settings", "help", "about", "terms", "privacy"];
+const PROFILE_NOT_NEEDED = [COMPLETE_PROFILE, "help", "about", "terms", "privacy"];
 
 // Websites have the browser's back button: title bars keep their title but
 // drop the back arrow there (lib/navigation.js). Phones keep the default arrow.
@@ -60,7 +72,7 @@ function homeFor({ isAdmin, isBusiness }) {
 }
 
 function RootNavigator() {
-  const { isLoggedIn, loading, isBusiness, isAdmin } = useAuth();
+  const { isLoggedIn, loading, isBusiness, isAdmin, needsProfile } = useAuth();
   const { isStaff, loading: staffLoading } = useStaff();
   const { needsAddress } = useServiceArea();
   const segments = useSegments();
@@ -81,6 +93,13 @@ function RootNavigator() {
     if (!isLoggedIn && !inAuthGroup && !isBrowsable(segments)) {
       // Account-only page: sign in first, then come back here.
       router.replace({ pathname: "/login", params: { redirect: pathname } });
+    } else if (isLoggedIn && needsProfile && !PROFILE_NOT_NEEDED.includes(segments[0])) {
+      // A new Google account (or an older one) still needs a birthday, phone
+      // or address. Keeps where they were going for afterwards.
+      const next = safeRedirect(redirect) ?? (inAuthGroup ? null : safeRedirect(pathname));
+      router.replace({ pathname: "/complete-profile", params: next ? { redirect: next } : {} });
+    } else if (isLoggedIn && !needsProfile && segments[0] === COMPLETE_PROFILE) {
+      router.replace(safeRedirect(redirect) ?? homeFor({ isAdmin, isBusiness }));
     } else if (isLoggedIn && inAuthGroup) {
       router.replace(safeRedirect(redirect) ?? homeFor({ isAdmin, isBusiness }));
     } else if (isLoggedIn && inAdminGroup && !isAdmin) {
@@ -96,11 +115,11 @@ function RootNavigator() {
     } else if (isLoggedIn && segments[0] === STAFF_GROUP && !staffLoading && !isStaff) {
       // Only shop members (joined, at a shop that's available) have a staff portal.
       router.replace("/");
-    } else if (isLoggedIn && needsAddress && !NO_ADDRESS_ALLOWED.includes(segments[0])) {
+    } else if (isLoggedIn && needsAddress && !needsProfile && !NO_ADDRESS_ALLOWED.includes(segments[0])) {
       // PixelPatch only serves Zamboanga City: clients add an address there first.
       router.replace("/addresses");
     }
-  }, [isLoggedIn, loading, isBusiness, isAdmin, isStaff, staffLoading, needsAddress, segments, pathname, redirect, router]);
+  }, [isLoggedIn, loading, isBusiness, isAdmin, needsProfile, isStaff, staffLoading, needsAddress, segments, pathname, redirect, router]);
 
   const inAuthGroup = segments[0] === AUTH_GROUP;
   // Native business, staff and admin routes use their drawer header; every
@@ -109,7 +128,7 @@ function RootNavigator() {
     Platform.OS !== "web" && (segments[0] === "business" || segments[0] === ADMIN_GROUP || segments[0] === STAFF_GROUP);
   // Visitors get the header too, with sign-in buttons, while browsing.
   const showWebHeader =
-    !inAuthGroup && !nativeBusinessDrawer && (isLoggedIn || isBrowsable(segments));
+    !inAuthGroup && segments[0] !== COMPLETE_PROFILE && !nativeBusinessDrawer && (isLoggedIn || isBrowsable(segments));
 
   return (
     <View style={{ flex: 1 }}>

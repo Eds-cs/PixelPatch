@@ -8,11 +8,11 @@
 //      account (authController.register calls verifySignupCodes).
 import db from "../config/db.js";
 import { mailFrom, transporter } from "../config/mail.js";
+import { codeEmail } from "../utils/codeEmail.js";
 import { createCodeStore, CODE_MESSAGES } from "../utils/verificationCodes.js";
 import { normalizePhone, PHONE_MESSAGE } from "../utils/phone.js";
 import { sendSms, smsEnabled } from "../utils/sms.js";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { accountEmailProblem } from "../utils/emailChecks.js";
 const emailCodes = createCodeStore();
 const phoneCodes = createCodeStore();
 
@@ -21,17 +21,17 @@ export const normalizeEmail = (value) => String(value ?? "").trim().toLowerCase(
 export const startSignup = async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   const phone = normalizePhone(req.body?.phone);
-  if (!EMAIL_RE.test(email)) {
-    return res.status(400).json({ error: "Please enter a valid email address." });
-  }
-  if (!phone) return res.status(400).json({ error: PHONE_MESSAGE });
+  if (!phone) return res.status(400).json({ error: PHONE_MESSAGE, field: "phone" });
+  // A real-looking address, not a throwaway inbox, on a domain that takes mail.
+  const emailProblem = await accountEmailProblem(email);
+  if (emailProblem) return res.status(400).json({ error: emailProblem, field: "email" });
 
   try {
     const [[existing]] = await db
       .promise()
       .query("SELECT id FROM users WHERE email = ? LIMIT 1", [email]);
     if (existing) {
-      return res.status(409).json({ error: "An account with this email already exists" });
+      return res.status(409).json({ error: "An account with this email already exists.", field: "email" });
     }
 
     // The email code remembers the phone it was requested with, so the same
@@ -47,11 +47,7 @@ export const startSignup = async (req, res) => {
       await transporter.sendMail({
         from: mailFrom(),
         to: email,
-        subject: "Your PixelPatch verification code",
-        text:
-          `Your PixelPatch verification code is: ${emailCode.code}\n\n` +
-          "It expires in 10 minutes. If you didn't try to sign up for PixelPatch, " +
-          "you can ignore this email.",
+        ...codeEmail({ purpose: "SIGNUP", code: emailCode.code }),
       });
     } catch (mailErr) {
       emailCodes.cancel(email);
@@ -87,6 +83,23 @@ export const startSignup = async (req, res) => {
     console.error("SIGNUP START ERROR:", err.code || err.message);
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
+};
+
+/**
+ * POST /auth/signup/verify { email, phone, email_code, phone_code? }
+ * Lets the app check the code on its own screen, before asking for a password.
+ * The code is NOT used up: register checks it again. Wrong guesses count
+ * towards the code's limit (5) either way.
+ */
+export const checkSignupCode = (req, res) => {
+  const problem = verifySignupCodes({
+    email: normalizeEmail(req.body?.email),
+    phone: normalizePhone(req.body?.phone),
+    emailCode: req.body?.email_code,
+    phoneCode: req.body?.phone_code,
+  });
+  if (problem) return res.status(400).json({ error: problem.error, field: problem.field });
+  return res.json({ ok: true });
 };
 
 /**

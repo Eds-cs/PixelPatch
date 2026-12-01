@@ -13,6 +13,7 @@
 import crypto from "crypto";
 import db from "../config/db.js";
 import { mailFrom, transporter } from "../config/mail.js";
+import { codeEmail } from "../utils/codeEmail.js";
 import { hashPassword } from "../utils/hash.js";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -70,12 +71,7 @@ export const requestPasswordReset = async (req, res) => {
         await transporter.sendMail({
           from: mailFrom(),
           to: user.email,
-          subject: "Your PixelPatch password reset code",
-          text:
-            `Hi ${user.first_name || "there"},\n\n` +
-            `Your PixelPatch password reset code is: ${code}\n\n` +
-            "It expires in 10 minutes. If you didn't ask to reset your password, " +
-            "you can ignore this email and your password will stay the same.",
+          ...codeEmail({ purpose: "PASSWORD_RESET", code, name: user.first_name }),
         });
       } catch (mailErr) {
         resetCodes.delete(email);

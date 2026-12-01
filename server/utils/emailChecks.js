@@ -1,5 +1,5 @@
 // utils/emailChecks.js
-// Stricter email checks for business registration: a real-looking address,
+// Stricter email checks for business registration and client sign-up: a real-looking address,
 // not a throwaway inbox, on a domain that can receive mail. The one-time code
 // (utils/businessEmailVerification.js) then proves the applicant reads it.
 import dns from "dns";
@@ -49,7 +49,9 @@ async function domainReceivesMail(domain) {
     const mx = await lookup(dns.promises.resolveMx);
     if (mx.some((record) => record.exchange && record.exchange !== ".")) return true;
   } catch (err) {
-    if (!["ENOTFOUND", "ENODATA", "ENOTIMP"].includes(err.code)) return null;
+    // ENOTFOUND: the domain doesn't exist at all, so it can't receive mail.
+    if (err.code === "ENOTFOUND") return false;
+    if (!["ENODATA", "ENOTIMP"].includes(err.code)) return null;
   }
   // No MX record: mail falls back to the domain's own address.
   try {
@@ -60,15 +62,32 @@ async function domainReceivesMail(domain) {
   }
 }
 
-/** null when the address is acceptable, otherwise the reason to show. */
-export async function businessEmailProblem(value) {
+async function emailProblem(value, { missing, example, disposable }) {
   const email = normalizeEmail(value);
-  if (!email) return "Enter the business email address.";
-  if (email.length > 100 || !EMAIL_RE.test(email)) return "Enter a valid email address, like shop@gmail.com.";
+  if (!email) return missing;
+  if (email.length > 100 || !EMAIL_RE.test(email)) return `Enter a valid email address, like ${example}.`;
   const domain = domainOf(email);
-  if (isDisposable(domain)) return "Temporary or disposable email addresses can't be used. Use an email your shop checks.";
+  if (isDisposable(domain)) return disposable;
   if ((await domainReceivesMail(domain)) === false) {
     return `"${domain}" can't receive email. Check the spelling of the address.`;
   }
   return null;
+}
+
+/** null when the address is acceptable, otherwise the reason to show. */
+export function businessEmailProblem(value) {
+  return emailProblem(value, {
+    missing: "Enter the business email address.",
+    example: "shop@gmail.com",
+    disposable: "Temporary or disposable email addresses can't be used. Use an email your shop checks.",
+  });
+}
+
+/** The same checks for a person's own account (client sign-up). */
+export function accountEmailProblem(value) {
+  return emailProblem(value, {
+    missing: "Enter your email address.",
+    example: "juan@gmail.com",
+    disposable: "Temporary or disposable email addresses can't be used. Use an email you check.",
+  });
 }

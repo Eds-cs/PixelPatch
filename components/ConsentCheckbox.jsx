@@ -2,9 +2,12 @@
 // A required "I agree to the Terms of Service and Privacy Policy" checkbox.
 // Forms keep their submit button disabled until it is ticked, and the server
 // checks the same flag.
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { Link } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+
+import PolicyModal from "./PolicyModal";
+import { PRIVACY, TERMS } from "../lib/policies/client";
 
 export function Checkbox({ checked, onChange, children, error, disabled = false, label }) {
   return (
@@ -31,17 +34,8 @@ export function Checkbox({ checked, onChange, children, error, disabled = false,
   );
 }
 
-// The policy pages open over the form, so nothing typed is lost.
-function PolicyLink({ href, children }) {
-  return (
-    <Link href={href} accessibilityRole="link">
-      <Text className="font-semibold text-primary underline">{children}</Text>
-    </Link>
-  );
-}
-
-// Opens a pop-up instead of a page (onPress given).
-function PolicyButton({ onPress, children }) {
+// Opens the policy in a pop-up, so nothing typed in the form is lost.
+export function PolicyButton({ onPress, children }) {
   return (
     <Text onPress={onPress} accessibilityRole="button" className="font-semibold text-primary underline">
       {children}
@@ -50,9 +44,9 @@ function PolicyButton({ onPress, children }) {
 }
 
 /**
- * By default the links go to the /terms and /privacy pages. Pass
- * onOpenTerms / onOpenPrivacy (and the labels) to open pop-ups instead, as the
- * business registration does with the business policies.
+ * By default the links open the client Terms and Privacy Policy
+ * (lib/policies/client.js) in a pop-up. Pass onOpenTerms / onOpenPrivacy (and
+ * the labels) to show other policies, as the business registration does.
  */
 export default function ConsentCheckbox({
   checked,
@@ -65,27 +59,23 @@ export default function ConsentCheckbox({
   onOpenTerms,
   onOpenPrivacy,
 }) {
-  const terms = onOpenTerms ? (
-    <PolicyButton onPress={onOpenTerms}>{termsLabel}</PolicyButton>
-  ) : (
-    <PolicyLink href="/terms">{termsLabel}</PolicyLink>
-  );
-  const privacy = onOpenPrivacy ? (
-    <PolicyButton onPress={onOpenPrivacy}>{privacyLabel}</PolicyButton>
-  ) : (
-    <PolicyLink href="/privacy">{privacyLabel}</PolicyLink>
-  );
+  const [policy, setPolicy] = useState(null);
+  const terms = <PolicyButton onPress={onOpenTerms ?? (() => setPolicy(TERMS))}>{termsLabel}</PolicyButton>;
+  const privacy = <PolicyButton onPress={onOpenPrivacy ?? (() => setPolicy(PRIVACY))}>{privacyLabel}</PolicyButton>;
   return (
-    <Checkbox
-      checked={checked}
-      onChange={onChange}
-      error={error}
-      disabled={disabled}
-      label={`I agree to the ${termsLabel} and ${privacyLabel}`}
-    >
-      <Text className="text-sm leading-6 text-gray-700">
-        I have read and agree to the {terms} and the {privacy} for {what}.
-      </Text>
-    </Checkbox>
+    <>
+      <Checkbox
+        checked={checked}
+        onChange={onChange}
+        error={error}
+        disabled={disabled}
+        label={`I agree to the ${termsLabel} and ${privacyLabel}`}
+      >
+        <Text className="text-sm leading-6 text-gray-700">
+          I have read and agree to the {terms} and the {privacy} for {what}.
+        </Text>
+      </Checkbox>
+      <PolicyModal policy={policy} visible={policy !== null} onClose={() => setPolicy(null)} />
+    </>
   );
 }
