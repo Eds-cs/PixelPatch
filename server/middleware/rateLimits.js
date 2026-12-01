@@ -63,3 +63,11 @@ export const signupCodeLimiter = rateLimit({
   limit: 10,
   ...tooMany("Too many verification codes requested. Please wait 15 minutes and try again."),
 });
+
+// Checking a sign-up code on its own screen. Each code also allows only five
+// wrong guesses (utils/verificationCodes.js).
+export const signupVerifyLimiter = rateLimit({
+  windowMs: 15 * MINUTE,
+  limit: 20,
+  ...tooMany("Too many attempts. Please wait 15 minutes and try again."),
+});

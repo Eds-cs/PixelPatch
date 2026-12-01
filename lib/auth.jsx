@@ -21,6 +21,10 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     userRef.current = user;
   }, [user]);
+  const tokenRef = useRef(token);
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
 
   useEffect(() => {
     (async () => {
@@ -76,17 +80,28 @@ export function AuthProvider({ children }) {
     [persist]
   );
 
-  // Picks up a role changed on the server while signed in (an admin approving
-  // a business registration). The token is replaced only when the role
-  // differs, so sessions still expire as usual. Returns the current user.
+  // Picks up changes made on the server while signed in: a role changed by an
+  // admin approving a business registration (then the token is replaced too,
+  // so sessions still expire as usual), and what the account still has to
+  // fill in (missing_profile). Returns the current user.
   const refreshSession = useCallback(async () => {
     const { data } = await api.get("/auth/session");
-    if (data?.user?.role_id !== undefined && data.user.role_id !== userRef.current?.role_id) {
-      const remember = await storage.isPersistent(KEYS.TOKEN);
-      await persist(data.token, { ...userRef.current, ...data.user }, remember);
-    }
-    return data?.user;
+    if (!data?.user || !userRef.current || !tokenRef.current) return data?.user;
+    const remember = await storage.isPersistent(KEYS.TOKEN);
+    const roleChanged = data.user.role_id !== undefined && data.user.role_id !== userRef.current.role_id;
+    await persist(roleChanged ? data.token : tokenRef.current, { ...userRef.current, ...data.user }, remember);
+    return data.user;
   }, [persist]);
+
+  // Saves details the server sent back (e.g. after "Finish setting up").
+  const updateUser = useCallback(
+    async (nextUser) => {
+      if (!tokenRef.current || !nextUser) return;
+      const remember = await storage.isPersistent(KEYS.TOKEN);
+      await persist(tokenRef.current, { ...userRef.current, ...nextUser }, remember);
+    },
+    [persist]
+  );
 
   const signup = useCallback(async (payload) => {
     const { data } = await api.post("/auth/register", payload);
@@ -103,10 +118,6 @@ export function AuthProvider({ children }) {
   // revoked: clear it so the route guard returns the user to /login.
   // Several in-flight requests can fail together, so sign out only once.
   const signingOut = useRef(false);
-  const tokenRef = useRef(token);
-  useEffect(() => {
-    tokenRef.current = token;
-  }, [token]);
 
   // Once per app start, check the stored role is still current.
   const checkedRole = useRef(false);
@@ -137,15 +148,19 @@ export function AuthProvider({ children }) {
       // Admins get their own portal (/admin). The server re-checks the role
       // against the database on every admin request; this only drives routing.
       isAdmin: user?.role_id === ROLE.ADMIN,
+      // Birthday, phone or a Zamboanga City address still to give (client
+      // accounts made with Google, or older ones): app/complete-profile.jsx.
+      needsProfile: user?.role_id === ROLE.CLIENT && (user?.missing_profile?.length ?? 0) > 0,
       sessionNotice,
       login,
       loginWithGoogle,
       setSession,
       refreshSession,
+      updateUser,
       signup,
       logout,
     }),
-    [user, token, loading, sessionNotice, login, loginWithGoogle, setSession, refreshSession, signup, logout]
+    [user, token, loading, sessionNotice, login, loginWithGoogle, setSession, refreshSession, updateUser, signup, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

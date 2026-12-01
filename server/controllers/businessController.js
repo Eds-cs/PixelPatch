@@ -13,6 +13,7 @@ import { codeKey, emailCodes, emailTokenValid, signEmailToken } from "../utils/b
 import { CODE_MESSAGES } from "../utils/verificationCodes.js";
 import { LIMITS } from "../utils/inputLimits.js";
 import { mailFrom, transporter } from "../config/mail.js";
+import { codeEmail } from "../utils/codeEmail.js";
 import { membershipFor } from "../utils/staff.js";
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
@@ -68,10 +69,7 @@ export const sendBusinessEmailCode = async (req, res) => {
       await transporter.sendMail({
         from: mailFrom(),
         to: email,
-        subject: "Your PixelPatch business email code",
-        text:
-          `Your code to verify this email for your PixelPatch shop is: ${issued.code}\n\n` +
-          "It expires in 10 minutes. If you didn't register a shop on PixelPatch, you can ignore this email.",
+        ...codeEmail({ purpose: "BUSINESS_EMAIL", code: issued.code }),
       });
     } catch (mailErr) {
       emailCodes.cancel(codeKey(req.user.id, email));
