@@ -29,7 +29,7 @@ export default function About() {
           <Ionicons name="construct" size={30} color="#fff" />
         </View>
         <Text className="text-2xl font-extrabold text-gray-900">Pixel<Text className="text-primary">Patch</Text></Text>
-        <Text className="mt-1 text-sm text-gray-400">Version {version}</Text>
+        <Text className="mt-1 text-sm text-gray-500">Version {version}</Text>
       </View>
 
       <View className="mb-6 rounded-xl border border-gray-200 bg-white p-5">

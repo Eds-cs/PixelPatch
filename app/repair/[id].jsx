@@ -563,7 +563,7 @@ export default function RepairDetail() {
       ) : null}
 
       {!isRejected && repair.review ? (
-        <Card icon="star-outline" title="Your review" right={dateOnly(repair.review.created_at) ? <Text className="text-xs text-gray-400">{dateOnly(repair.review.created_at)}</Text> : null}>
+        <Card icon="star-outline" title="Your review" right={dateOnly(repair.review.created_at) ? <Text className="text-xs text-gray-500">{dateOnly(repair.review.created_at)}</Text> : null}>
           <View className="flex-row items-center gap-1">
             {[1, 2, 3, 4, 5].map((n) => (
               <Ionicons key={n} name={n <= Number(repair.review.rating ?? 0) ? "star" : "star-outline"} size={24} color="#f59e0b" />
@@ -635,9 +635,11 @@ export default function RepairDetail() {
                 <Ionicons name={deviceIcon} size={26} color={COLORS.primary} />
               </View>
               <View className="flex-1" style={{ minWidth: 0 }}>
-                <Text className="text-xs font-semibold uppercase tracking-wide text-gray-400">Repair #{id}</Text>
                 <Text accessibilityRole="header" className="text-2xl font-bold text-gray-900">{deviceTitle}</Text>
-                {deviceSubtitle ? <Text className="text-sm text-gray-500">{deviceSubtitle}</Text> : null}
+                <Text className="mt-0.5 text-sm text-gray-600">
+                  Repair #{id}
+                  {deviceSubtitle ? ` · ${deviceSubtitle}` : ""}
+                </Text>
               </View>
             </View>
             <RepairStatusBadge status={repair.status} decision={repair.decision} clientApproved={repair.client_approved} />

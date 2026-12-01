@@ -50,7 +50,7 @@ function UserRow({ user, onPress }) {
       <View className="flex-row flex-wrap items-center gap-2">
         <Text className="text-base font-bold text-gray-900">{fullName(user)}</Text>
         <AdminPill label={role} tone={tone} />
-        {user.suspended_at ? <AdminPill label="Suspended" tone="red" /> : null}
+        {user.deleted_at ? <AdminPill label="Deleted" tone="gray" /> : user.suspended_at ? <AdminPill label="Suspended" tone="red" /> : null}
       </View>
       <Text className="mt-1 text-sm text-gray-600" numberOfLines={1}>
         {user.email}
@@ -98,7 +98,7 @@ function UserDetail({ userId, onChanged, onClose }) {
   };
 
   let footer = null;
-  if (user && !isAdminAccount) {
+  if (user && !isAdminAccount && !user.deleted_at) {
     if (user.suspended_at) {
       footer = <Button title="Reactivate account" loading={busy} onPress={() => act("reactivate")} />;
     } else if (mode === "suspend") {
@@ -123,8 +123,23 @@ function UserDetail({ userId, onChanged, onClose }) {
         <View>
           <View className="mb-4 flex-row flex-wrap gap-2">
             <AdminPill label={roleLabel} tone={roleTone} />
-            {user.suspended_at ? <AdminPill label="Suspended" tone="red" /> : <AdminPill label="Active" tone="green" />}
+            {user.deleted_at ? (
+              <AdminPill label="Deleted" tone="gray" />
+            ) : user.suspended_at ? (
+              <AdminPill label="Suspended" tone="red" />
+            ) : (
+              <AdminPill label="Active" tone="green" />
+            )}
           </View>
+
+          {user.deleted_at ? (
+            <View className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-3">
+              <Text className="text-sm font-semibold text-gray-800">Deleted by its owner {adminDate(user.deleted_at)}</Text>
+              <Text className="mt-1 text-xs text-gray-600">
+                Their personal details were removed. Their repairs, payments, reviews and chats stay as &quot;Deleted user&quot;.
+              </Text>
+            </View>
+          ) : null}
 
           {user.suspended_at ? (
             <View className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3">
@@ -149,7 +164,7 @@ function UserDetail({ userId, onChanged, onClose }) {
 
           {data.shops?.length ? (
             <View className="mb-3">
-              <Text className="mb-2 text-xs font-semibold uppercase text-gray-400">Shop{data.shops.length > 1 ? "s" : ""}</Text>
+              <Text className="mb-2 text-xs font-semibold uppercase text-gray-500">Shop{data.shops.length > 1 ? "s" : ""}</Text>
               {data.shops.map((shop) => (
                 <View key={shop.id} className="mb-1.5 flex-row flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2">
                   <Text className="flex-1 text-sm font-semibold text-gray-800" style={{ minWidth: 140 }}>{shop.name}</Text>
@@ -164,7 +179,7 @@ function UserDetail({ userId, onChanged, onClose }) {
 
           {data.repairs?.length ? (
             <View className="mb-3">
-              <Text className="mb-2 text-xs font-semibold uppercase text-gray-400">Recent repair requests</Text>
+              <Text className="mb-2 text-xs font-semibold uppercase text-gray-500">Recent repair requests</Text>
               {data.repairs.map((repair) => {
                 const stage = repairStage(repair);
                 return (

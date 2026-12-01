@@ -155,7 +155,7 @@ export default function BusinessDisputeDetail() {
       <View className="mb-4 rounded-2xl border border-gray-200 bg-white p-5">
         <View className="flex-row flex-wrap items-start justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-xs font-semibold uppercase text-gray-400">Dispute #{id}</Text>
+            <Text className="text-xs font-semibold uppercase text-gray-500">Dispute #{id}</Text>
             <Text accessibilityRole="header" className="mt-2 text-2xl font-bold text-gray-900">{dispute.device_name || `Repair #${dispute.request_id}`}</Text>
             <Text className="mt-1 text-sm text-gray-500">{[dispute.first_name, dispute.last_name].filter(Boolean).join(" ") || "Client"}</Text>
           </View>
@@ -195,7 +195,7 @@ export default function BusinessDisputeDetail() {
         <Text selectable className="text-base leading-6 text-gray-700">
           {dispute.client_message?.content || "No message provided."}
         </Text>
-        {dispute.issue_description ? <View className="mt-4 border-t border-gray-100 pt-4"><Text className="mb-2 text-xs font-semibold uppercase text-gray-400">Original repair issue</Text><Text className="text-sm leading-5 text-gray-500">{dispute.issue_description}</Text></View> : null}
+        {dispute.issue_description ? <View className="mt-4 border-t border-gray-100 pt-4"><Text className="mb-2 text-xs font-semibold uppercase text-gray-500">Original repair issue</Text><Text className="text-sm leading-5 text-gray-500">{dispute.issue_description}</Text></View> : null}
       </Section>
       </View>
       </View>

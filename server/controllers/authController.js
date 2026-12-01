@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import db from "../config/db.js";
 import jwt from "jsonwebtoken";
 import { hashPassword, comparePassword } from "../utils/hash.js";
-import { OAuth2Client } from "google-auth-library";
+import { verifyGoogleCredential } from "../utils/googleToken.js";
 import { withTransaction } from "../utils/transaction.js";
 import { SERVICE_AREA, SERVICE_AREA_MESSAGE, canonicalBarangay } from "../utils/serviceArea.js";
 import { checkBirthdate } from "../utils/birthdate.js";
@@ -14,21 +14,6 @@ import {
   verifySignupCodes,
   consumeSignupCodes,
 } from "./signupVerificationController.js";
-
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-
-/*
-  Google issues a separate OAuth client ID per platform (web, iOS, Android),
-  and an ID token's `aud` claim is whichever ID requested it. Verifying against
-  a single ID therefore rejects every sign-in from the mobile apps.
-  GOOGLE_CLIENT_IDS accepts a comma-separated allow-list; verification stays
-  strict, it just recognises this project's other clients.
-  Falls back to GOOGLE_CLIENT_ID when unset, so existing setups are unchanged.
-*/
-const GOOGLE_AUDIENCES = (process.env.GOOGLE_CLIENT_IDS || process.env.GOOGLE_CLIENT_ID || "")
-  .split(",")
-  .map((id) => id.trim())
-  .filter(Boolean);
 
 /* =====================================
                 REGISTER
@@ -221,6 +206,7 @@ export const getSession = async (req, res) => {
   try {
     const [[user]] = await dbQuery(`SELECT ${USER_COLUMNS} FROM users WHERE id = ? LIMIT 1`, [req.user.id]);
     if (!user) return res.status(401).json({ error: "Account not found." });
+    if (user.deleted_at) return res.status(401).json({ error: "This account has been deleted.", code: "ACCOUNT_DELETED" });
     if (user.suspended_at) return res.status(401).json({ error: SUSPENDED_MESSAGE, code: SUSPENDED_CODE });
     const missing = await missingProfile(dbQuery, user);
     res.json({ token: signToken(user), user: publicUser(user, missing) });
@@ -241,33 +227,20 @@ export const getSession = async (req, res) => {
 const GOOGLE_FAILED = "Google sign-in didn't work. Please try again.";
 
 export const googleLogin = async (req, res) => {
-  const credential = req.body?.credential;
-  if (typeof credential !== "string" || !credential || credential.length > 5000) {
-    return res.status(400).json({ error: GOOGLE_FAILED });
-  }
-  if (!GOOGLE_AUDIENCES.length) {
+  const checked = await verifyGoogleCredential(req.body?.credential);
+  if (checked.error === "NOT_CONFIGURED") {
     console.error("GOOGLE LOGIN: GOOGLE_CLIENT_ID(S) not set");
     return res.status(503).json({ error: "Google sign-in isn't available right now." });
   }
-
-  let payload;
-  try {
-    const ticket = await client.verifyIdToken({ idToken: credential, audience: GOOGLE_AUDIENCES });
-    payload = ticket.getPayload();
-  } catch (err) {
-    // Never log the token itself.
-    console.error("GOOGLE LOGIN: token rejected:", String(err.message ?? "").slice(0, 120));
-    return res.status(401).json({ error: GOOGLE_FAILED });
-  }
-
+  if (checked.error === "INVALID") return res.status(401).json({ error: GOOGLE_FAILED });
   // Only an address Google has confirmed belongs to this person may sign in
   // to (or create) the PixelPatch account with that email.
-  const email = normalizeEmail(payload?.email);
-  if (!email || payload.email_verified !== true) {
+  if (checked.error === "UNVERIFIED") {
     return res.status(401).json({
       error: "Your Google account's email isn't verified. Verify it with Google, or sign up with email.",
     });
   }
+  const { email, payload } = checked;
   if (email.length > 100) return res.status(400).json({ error: "That email address is too long." });
 
   try {

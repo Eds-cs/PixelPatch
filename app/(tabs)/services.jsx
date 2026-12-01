@@ -75,7 +75,7 @@ export default function Services() {
             <TextField label="Search featured services" maxLength={LIMITS.search} value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} placeholder="Try screen repair, battery, or laptop" />
             {categories.length ? (
               <>
-                <Text className="mb-2 text-xs font-semibold uppercase text-gray-400">What device needs help?</Text>
+                <Text className="mb-2 text-xs font-semibold uppercase text-gray-500">What device needs help?</Text>
                 <View className="flex-row flex-wrap gap-2">
                   {["", ...categories].map((value) => (
                     <Pressable key={value} onPress={() => setCategory(value)} accessibilityRole="button" accessibilityLabel={value ? `Filter ${serviceCategory(value)} services` : "All device categories"} accessibilityState={{ selected: category === value }} className={`min-h-11 flex-row items-center gap-2 rounded-lg border px-3 py-2 ${category === value ? "border-primary bg-teal-50" : "border-gray-200"}`}>
@@ -87,7 +87,7 @@ export default function Services() {
               </>
             ) : null}
             <View className="mt-4 border-t border-gray-100 pt-3">
-              <Text className="mb-2 text-xs font-semibold uppercase text-gray-400">Sort services</Text>
+              <Text className="mb-2 text-xs font-semibold uppercase text-gray-500">Sort services</Text>
               <View className="flex-row flex-wrap gap-2">
                 {SORTS.map((item) => (
                   <Pressable key={item.key} onPress={() => setSort(item.key)} accessibilityRole="button" accessibilityLabel={`Sort by ${item.label}`} accessibilityState={{ selected: sort === item.key }} className={`min-h-11 justify-center rounded-lg px-3 py-2 ${sort === item.key ? "bg-primary" : "bg-gray-50"}`}>
@@ -117,7 +117,7 @@ export default function Services() {
               <View className="my-4 rounded-xl bg-gray-50 p-3">
                 <Text className="text-xs text-gray-500">Listed base price range</Text>
                 <Text className="mt-1 text-lg font-bold text-price">{servicePriceRange(service.min_price, service.max_price)}</Text>
-                <Text className="mt-1 text-xs leading-5 text-gray-400">Final quotation follows assessment.</Text>
+                <Text className="mt-1 text-xs leading-5 text-gray-500">Final quotation follows assessment.</Text>
               </View>
               <View className="flex-row items-center gap-2">
                 <Ionicons name="storefront-outline" size={16} color={COLORS.textMuted} />

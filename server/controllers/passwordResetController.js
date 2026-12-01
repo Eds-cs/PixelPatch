@@ -1,8 +1,10 @@
 // controllers/passwordResetController.js
 //
 // Forgot-password flow:
-//   POST /api/auth/forgot-password { email }                 -> emails a 6-digit code
-//   POST /api/auth/reset-password  { email, code, password } -> sets the new password
+//   POST /api/auth/forgot-password        { email }            -> emails a 6-digit code
+//   POST /api/auth/forgot-password/verify { email, code }      -> { reset_token } (code checked)
+//   POST /api/auth/reset-password         { email, reset_token, password } -> sets the new password
+//   (reset-password also takes { email, code, password } from older app versions)
 //
 // Codes live in memory, so they are lost when the server restarts and are not
 // shared between server processes. There is no table for them; storing them in
@@ -54,7 +56,7 @@ export const requestPasswordReset = async (req, res) => {
   try {
     const [rows] = await db
       .promise()
-      .query("SELECT id, email, first_name FROM users WHERE email = ? LIMIT 1", [email]);
+      .query("SELECT id, email, first_name FROM users WHERE email = ? AND deleted_at IS NULL LIMIT 1", [email]);
     const user = rows[0];
 
     const code = newCode();
@@ -91,45 +93,87 @@ export const requestPasswordReset = async (req, res) => {
   }
 };
 
-export const resetPassword = async (req, res) => {
-  const email = normalizeEmail(req.body?.email);
-  const code = String(req.body?.code ?? "").trim();
-  const { password } = req.body ?? {};
+const EXPIRED = "That code has expired. Request a new one.";
 
-  if (typeof password !== "string" || password.length < 8) {
-    return res.status(400).json({ error: "Password must be at least 8 characters." });
-  }
-
+// Checks the code for this email. Returns the record, or { status, error }.
+// Wrong guesses count towards MAX_ATTEMPTS.
+function checkCode(email, code) {
   const record = resetCodes.get(email);
   if (!record || Date.now() > record.expiresAt) {
     resetCodes.delete(email);
-    return res
-      .status(400)
-      .json({ error: "That code has expired or was never sent. Request a new one." });
+    return { error: EXPIRED };
   }
-
   if (record.attempts >= MAX_ATTEMPTS) {
     resetCodes.delete(email);
-    return res
-      .status(400)
-      .json({ error: "Too many incorrect attempts. Request a new code." });
+    return { error: "Too many incorrect attempts. Request a new code." };
   }
-
-  const matches =
-    /^\d{6}$/.test(code) && crypto.timingSafeEqual(hashCode(code), record.codeHash);
+  const clean = String(code ?? "").trim();
+  const matches = /^\d{6}$/.test(clean) && crypto.timingSafeEqual(hashCode(clean), record.codeHash);
   if (!matches || !record.userId) {
     record.attempts += 1;
-    return res.status(400).json({ error: "That code is incorrect." });
+    const left = MAX_ATTEMPTS - record.attempts;
+    return {
+      error: left > 0 ? `That code is incorrect. ${left} ${left === 1 ? "try" : "tries"} left.` : "Too many incorrect attempts. Request a new code.",
+    };
+  }
+  return { record };
+}
+
+/*
+  POST /auth/forgot-password/verify { email, code } -> { reset_token }
+  Checks the code on its own screen. A correct code is exchanged for a
+  single-use reset token (only its hash is kept), valid for 10 minutes, which
+  the "choose a new password" step sends instead of the code.
+*/
+export const verifyResetCode = (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  const checked = checkCode(email, req.body?.code);
+  if (checked.error) return res.status(400).json({ error: checked.error, field: "code" });
+  const token = crypto.randomBytes(32).toString("hex");
+  checked.record.tokenHash = hashCode(token);
+  checked.record.expiresAt = Date.now() + CODE_TTL_MS;
+  return res.json({ reset_token: token });
+};
+
+/*
+  POST /auth/reset-password { email, reset_token, password }
+  (or { email, code, password }, which older app versions send).
+*/
+export const resetPassword = async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  const { password, reset_token: resetToken } = req.body ?? {};
+
+  if (typeof password !== "string" || password.length < 8) {
+    return res.status(400).json({ error: "Password must be at least 8 characters.", field: "password" });
   }
 
-  // Remove it first so the same code cannot be used twice.
+  let record;
+  if (resetToken !== undefined) {
+    record = resetCodes.get(email);
+    const valid =
+      record &&
+      Date.now() <= record.expiresAt &&
+      record.tokenHash &&
+      typeof resetToken === "string" &&
+      /^[0-9a-f]{64}$/.test(resetToken) &&
+      crypto.timingSafeEqual(hashCode(resetToken), record.tokenHash);
+    if (!valid) {
+      return res.status(400).json({ error: "This reset has expired. Start again to get a new code.", code: "RESET_EXPIRED" });
+    }
+  } else {
+    const checked = checkCode(email, req.body?.code);
+    if (checked.error) return res.status(400).json({ error: checked.error, field: "code" });
+    record = checked.record;
+  }
+
+  // Remove it first so the same code or token cannot be used twice.
   resetCodes.delete(email);
 
   try {
     const passwordHash = await hashPassword(password);
     const [result] = await db
       .promise()
-      .query("UPDATE users SET password_hash = ? WHERE id = ?", [passwordHash, record.userId]);
+      .query("UPDATE users SET password_hash = ? WHERE id = ? AND deleted_at IS NULL", [passwordHash, record.userId]);
 
     if (result.affectedRows === 0) {
       return res

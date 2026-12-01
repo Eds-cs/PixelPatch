@@ -384,7 +384,7 @@ export default function ShopDetail() {
                   <View className="flex-1">
                     <Text className="text-sm font-semibold text-gray-900">{name}</Text>
                     {r.created_at ? (
-                      <Text className="text-xs text-gray-400">
+                      <Text className="text-xs text-gray-500">
                         {new Date(r.created_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
                       </Text>
                     ) : null}

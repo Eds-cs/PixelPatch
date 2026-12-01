@@ -4,6 +4,8 @@ const VARIANTS = {
   primary: { box: "bg-primary active:bg-teal-800", label: "text-white" },
   outline: { box: "bg-white border border-gray-300 active:bg-gray-50", label: "text-primary" },
   ghost: { box: "bg-transparent active:bg-gray-100", label: "text-gray-700" },
+  // Destructive actions that can't be undone (e.g. deleting an account).
+  danger: { box: "bg-red-600 active:bg-red-700", label: "text-white" },
 };
 
 export default function Button({
@@ -28,7 +30,7 @@ export default function Button({
       } ${className}`}
     >
       {loading ? (
-        <ActivityIndicator color={variant === "primary" ? "#fff" : "#0F766E"} />
+        <ActivityIndicator color={variant === "primary" || variant === "danger" ? "#fff" : "#0F766E"} />
       ) : (
         // Full width and centered: some Android phones (e.g. Honor/Huawei)
         // measure semibold text too narrow and cut off the end of the label.

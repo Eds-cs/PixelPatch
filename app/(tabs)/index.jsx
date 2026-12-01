@@ -207,7 +207,7 @@ export default function Home() {
       </View>
       <View className="mt-4 flex-row items-end justify-between">
         <View>
-          <Text className="text-xs text-gray-400">From</Text>
+          <Text className="text-xs text-gray-500">From</Text>
           <Text className="text-lg font-bold text-price">{priceText(service)}</Text>
         </View>
         <View className="flex-row items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1">
@@ -246,12 +246,10 @@ export default function Home() {
       <View className="bg-teal-950">
         <View style={[container, { paddingTop: isMobile ? 32 : 56, paddingBottom: isMobile ? 32 : 64 }]} className={isDesktop ? "flex-row items-center gap-12" : ""}>
           <View style={isDesktop ? { flex: 1.25, minWidth: 0 } : undefined}>
-            <View className="mb-5 flex-row items-center gap-2 self-start rounded-full bg-amber-400/15 px-3 py-1.5">
-              <Ionicons name="location" size={14} color="#FBBF24" />
-              <Text className="text-xs font-semibold text-amber-300">Serving Zamboanga City</Text>
-            </View>
+            {/* No label pill above the heading (AGENTS.md section 6 / design
+                rules): the paragraph below already says Zamboanga City. */}
             {isClient && user?.first_name ? (
-              <Text className="mb-2 text-base font-medium text-teal-200">Welcome back, {user.first_name} 👋</Text>
+              <Text className="mb-2 text-base font-medium text-teal-200">Welcome back, {user.first_name}</Text>
             ) : null}
             <Text accessibilityRole="header" className={`font-extrabold leading-tight text-white ${isMobile ? "text-4xl" : "text-5xl"}`}>
               Device repair, <Text className="text-amber-400">made simple.</Text>
@@ -301,20 +299,30 @@ export default function Home() {
           {/* A glimpse of real listings (desktop only) */}
           {isDesktop && topService && topShop ? (
             <View style={{ flex: 1, minWidth: 0 }} className="gap-4">
-              <View className="rounded-2xl bg-white p-5" style={{ transform: [{ rotate: "-2deg" }], shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } }}>
-                <View className="self-start rounded-full bg-amber-100 px-2.5 py-1"><Text className="text-xs font-bold uppercase tracking-wide text-amber-900">Popular repair</Text></View>
-                <View className="mt-3 flex-row items-center gap-3">
+              <View className="rounded-2xl bg-white p-5" style={{ shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } }}>
+                {/* No label pill: the list is ordered by shop rating, not by
+                    bookings, so it states only facts. */}
+                <View className="flex-row items-center gap-3">
                   <View className="h-11 w-11 items-center justify-center rounded-xl bg-teal-50"><Ionicons name={CATEGORY_ICONS[topService.category] || "build-outline"} size={22} color={COLORS.primary} /></View>
-                  <View className="flex-1"><Text className="text-base font-bold text-gray-900">{topService.name}</Text><Text className="text-xs text-gray-500">{categoryName(topService.category)}</Text></View>
+                  <View className="flex-1">
+                    <Text className="text-base font-bold text-gray-900">{topService.name}</Text>
+                    <Text className="text-xs text-gray-500">
+                      {categoryName(topService.category)}
+                      {Number(topService.shop_count) ? ` · ${topService.shop_count} shop${Number(topService.shop_count) === 1 ? "" : "s"}` : ""}
+                    </Text>
+                  </View>
                   <Text className="text-lg font-bold text-price">{priceText(topService)}</Text>
                 </View>
               </View>
-              <View className="ml-10 rounded-2xl border border-white/10 bg-teal-900 p-5" style={{ transform: [{ rotate: "1.5deg" }] }}>
-                <Text className="text-xs font-bold uppercase tracking-wide text-amber-300">Top-rated shop</Text>
-                <View className="mt-3 flex-row items-center gap-3">
+              <View className="ml-10 rounded-2xl border border-white/10 bg-teal-900 p-5">
+                <View className="flex-row items-center gap-3">
                   <View className="h-11 w-11 items-center justify-center rounded-full bg-amber-400"><Text className="text-lg font-bold text-amber-950">{String(topShop.name).charAt(0)}</Text></View>
                   <View className="flex-1"><Text className="text-base font-bold text-white">{topShop.name}</Text><Stars value={topShop.rating_average} light /></View>
-                  <Ionicons name="checkmark-circle" size={22} color="#4ade80" />
+                  {/* Every listed shop is verified by PixelPatch (is_verified = 1). */}
+                  <View className="flex-row items-center gap-1">
+                    <Ionicons name="checkmark-circle" size={18} color="#4ade80" />
+                    <Text className="text-xs font-semibold text-teal-100">Verified</Text>
+                  </View>
                 </View>
               </View>
             </View>
@@ -341,15 +349,11 @@ export default function Home() {
       <View style={[container, { paddingTop: 32 }]}>
         <View className={`overflow-hidden rounded-3xl border border-gray-200 bg-white ${isDesktop ? "flex-row" : ""}`}>
           <View style={isDesktop ? { flex: 1.1, minWidth: 0 } : undefined} className={isMobile ? "p-6" : "p-10"}>
-            <View className="mb-4 flex-row items-center gap-2 self-start rounded-full bg-amber-100 px-3 py-1.5">
-              <Ionicons name="sparkles" size={13} color="#B45309" />
-              <Text className="text-xs font-bold text-amber-900">PixelPatch AI assistant</Text>
-            </View>
             <Text accessibilityRole="header" className={`font-extrabold leading-tight text-gray-900 ${isMobile ? "text-2xl" : "text-3xl"}`}>
               Not sure what&apos;s wrong? Ask before you book.
             </Text>
             <Text className="mt-3 text-base leading-7 text-gray-600">
-              Describe the problem in your own words. The assistant asks a few questions to figure out
+              Describe the problem in your own words. PixelPatch&apos;s AI assistant asks a few questions to figure out
               what&apos;s going on.
             </Text>
 
@@ -370,7 +374,7 @@ export default function Home() {
               </View>
             </View>
 
-            <Text className="mb-2 mt-7 text-xs font-semibold uppercase tracking-wide text-gray-400">Try asking</Text>
+            <Text className="mb-2 mt-7 text-xs font-semibold uppercase tracking-wide text-gray-500">Try asking</Text>
             <View className="flex-row flex-wrap gap-2">
               {ASSISTANT_PROMPTS.map((text) => (
                 <Pressable key={text} onPress={() => openAssistant(text)} accessibilityRole="link" accessibilityLabel={`Ask the assistant: ${text}`} className="flex-row items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-2 active:bg-teal-50">
@@ -396,7 +400,7 @@ export default function Home() {
                 <View className="h-8 w-8 items-center justify-center rounded-full bg-primary"><Ionicons name="sparkles" size={15} color="#ffffff" /></View>
                 <Text className="text-sm font-bold text-gray-900">PixelPatch AI</Text>
               </View>
-              <Text className="text-xs text-gray-400">Example conversation</Text>
+              <Text className="text-xs text-gray-500">Example conversation</Text>
             </View>
             <View className="gap-2.5">
               {EXAMPLE_CHAT.map((message, index) => (

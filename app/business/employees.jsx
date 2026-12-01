@@ -63,7 +63,7 @@ function Contact({ icon, value, fallback }) {
   return (
     <View className="mt-2 flex-row items-start gap-2">
       <Ionicons name={icon} size={15} color={COLORS.textMuted} />
-      <Text selectable className={`flex-1 text-sm ${value ? "text-gray-700" : "text-gray-400"}`}>{value || fallback}</Text>
+      <Text selectable className={`flex-1 text-sm ${value ? "text-gray-700" : "text-gray-500"}`}>{value || fallback}</Text>
     </View>
   );
 }
@@ -255,7 +255,7 @@ export default function Employees() {
                   <View className={isMobile ? "flex-1" : "mt-3"}>
                     <Text className="text-xs font-medium text-gray-500">{stat.label}</Text>
                     <Text className="mt-1 text-2xl font-bold text-gray-900">{stat.value}</Text>
-                    <Text className="mt-1 text-xs leading-5 text-gray-400">{stat.note}</Text>
+                    <Text className="mt-1 text-xs leading-5 text-gray-500">{stat.note}</Text>
                   </View>
                 </View>
               ))}
@@ -298,7 +298,7 @@ export default function Employees() {
             </View>
             {isDesktop && filtered.length ? (
               <View className="mb-2 flex-row gap-5 px-4">
-                {[["Team member", 3], ["Role", 2], ["Contact details", 3], ["Added", 2]].map(([label, flex]) => <Text key={label} style={{ flex }} className="text-xs font-semibold uppercase text-gray-400">{label}</Text>)}
+                {[["Team member", 3], ["Role", 2], ["Contact details", 3], ["Added", 2]].map(([label, flex]) => <Text key={label} style={{ flex }} className="text-xs font-semibold uppercase text-gray-500">{label}</Text>)}
               </View>
             ) : null}
           </View>
@@ -340,7 +340,7 @@ export default function Employees() {
         <TextField label="Role *" value={form.role} onChangeText={setField("role")} placeholder="e.g. Technician" maxLength={LIMITS.employeeRole} editable={!busy} />
         <TextField label="Phone (optional)" value={form.phone} onChangeText={(value) => setField("phone")(cleanPhoneInput(value))} error={phoneProblem(form.phone)} placeholder={PHONE_PLACEHOLDER} keyboardType="phone-pad" inputMode="tel" maxLength={PHONE_MAX_LENGTH} editable={!busy} />
         <TextField label="Email (optional)" value={form.email} onChangeText={setField("email")} placeholder="tech@example.com" autoCapitalize="none" keyboardType="email-address" inputMode="email" maxLength={LIMITS.email} editable={!busy} />
-        <Text className="text-xs text-gray-400">* Required fields. Contact details can be left empty.</Text>
+        <Text className="text-xs text-gray-500">* Required fields. Contact details can be left empty.</Text>
       </Modal>
 
       <Modal
@@ -368,7 +368,7 @@ export default function Employees() {
 
             {isActive(current) ? (
               <View className="mb-5 rounded-xl border border-gray-200 p-3">
-                <Text className="mb-2 text-xs font-semibold uppercase text-gray-400">Sign-in access</Text>
+                <Text className="mb-2 text-xs font-semibold uppercase text-gray-500">Sign-in access</Text>
                 {accessNote ? <Text className="mb-3 rounded-lg bg-teal-50 p-3 text-xs leading-5 text-teal-900">{accessNote}</Text> : null}
                 {hasAccount(current) ? (
                   <View>
@@ -390,10 +390,10 @@ export default function Employees() {
               </View>
             ) : null}
 
-            <Text className="mb-2 text-xs font-semibold uppercase text-gray-400">Contact details</Text>
+            <Text className="mb-2 text-xs font-semibold uppercase text-gray-500">Contact details</Text>
             <Contact icon="call-outline" value={current.phone} fallback="No phone recorded" />
             <Contact icon="mail-outline" value={current.email} fallback="No email recorded" />
-            <Text className="mt-5 text-xs font-semibold uppercase text-gray-400">Added to your shop</Text>
+            <Text className="mt-5 text-xs font-semibold uppercase text-gray-500">Added to your shop</Text>
             <Text className="mb-4 mt-2 text-sm text-gray-700">{joinedDate(current.created_at)}</Text>
           </View>
         ) : null}

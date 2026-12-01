@@ -169,7 +169,7 @@ export default function ChatList() {
           <View className="flex-row items-center gap-3 px-4 pb-2 pt-3">
             <View className="h-9 w-9 items-center justify-center rounded-full bg-teal-100"><Text className="text-sm font-bold text-teal-800">{group.name.charAt(0).toUpperCase()}</Text></View>
             <Text numberOfLines={1} className="flex-1 text-base font-bold text-gray-900">{group.name}</Text>
-            {group.threads.length > 1 ? <Text className="text-xs text-gray-400">{group.threads.length} chats</Text> : null}
+            {group.threads.length > 1 ? <Text className="text-xs text-gray-500">{group.threads.length} chats</Text> : null}
           </View>
           {group.threads.map((item) => {
             const title = threadTitle(item);
@@ -186,9 +186,9 @@ export default function ChatList() {
                 <View className="flex-1" style={{ minWidth: 0 }}>
                   <View className="flex-row items-center gap-2">
                     <Text numberOfLines={1} className="text-sm font-semibold text-gray-900" style={{ flexShrink: 1 }}>{title}</Text>
-                    {hasMessage ? <Text className="ml-auto text-xs text-gray-400">{chatDate(item.last_message_timestamp)}</Text> : null}
+                    {hasMessage ? <Text className="ml-auto text-xs text-gray-500">{chatDate(item.last_message_timestamp)}</Text> : null}
                   </View>
-                  <Text numberOfLines={1} className={`mt-0.5 text-sm ${hasMessage && !systemLine ? "text-gray-600" : "text-gray-400"}`}>
+                  <Text numberOfLines={1} className={`mt-0.5 text-sm ${hasMessage && !systemLine ? "text-gray-600" : "text-gray-500"}`}>
                     {hasMessage ? `${mine && !systemLine ? "You: " : ""}${item.last_message_text || "Message"}` : "No messages yet"}
                   </Text>
                   {handler ? (

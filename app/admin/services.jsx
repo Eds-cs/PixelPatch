@@ -111,7 +111,7 @@ function ListFooter({ loadingMore, hasMore, onLoadMore, shown, total, noun }) {
       {loadingMore ? <ActivityIndicator color={COLORS.primary} /> : hasMore ? (
         <Button title={`Load more (${shown} of ${total})`} variant="ghost" onPress={onLoadMore} />
       ) : (
-        <Text className="text-xs text-gray-400">{total} {noun}{total === 1 ? "" : "s"}</Text>
+        <Text className="text-xs text-gray-500">{total} {noun}{total === 1 ? "" : "s"}</Text>
       )}
     </View>
   );
@@ -148,7 +148,7 @@ function ShopsPane({ status, version, selectedId, onSelect, compact }) {
             <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
           </Pressable>
           {shops.error ? <Text accessibilityRole="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{shops.error}</Text> : null}
-          <Text className="text-xs font-semibold uppercase text-gray-400">{shops.loading ? "Loading shops…" : `${shops.total} shop${shops.total === 1 ? "" : "s"} · most waiting first`}</Text>
+          <Text className="text-xs font-semibold uppercase text-gray-500">{shops.loading ? "Loading shops…" : `${shops.total} shop${shops.total === 1 ? "" : "s"} · most waiting first`}</Text>
         </View>
       }
       ListEmptyComponent={shops.loading
@@ -235,7 +235,7 @@ function ServicesPane({ status, version, shop, onBack, onOpen, selection, setSel
           {services.error ? <Text accessibilityRole="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{services.error}</Text> : null}
           <View className="flex-row items-center border-b border-gray-200 pb-1">
             <Checkbox checked={allSelected} onPress={toggleAll} disabled={!loadedIds.length || busy} label="Select all loaded services" />
-            <Text className="flex-1 text-xs font-semibold uppercase text-gray-400">
+            <Text className="flex-1 text-xs font-semibold uppercase text-gray-500">
               {services.loading ? "Loading…" : `${services.items.length} of ${services.total} service${services.total === 1 ? "" : "s"}`}
               {services.refreshing ? " · updating" : ""}
             </Text>
@@ -456,7 +456,7 @@ export default function AdminServices() {
               <Text className="text-xs font-semibold text-primary">{categoryLabel(detail.category, detail.custom_category)}</Text>
             </View>
             <Text className="mt-2 text-lg font-bold text-gray-900">{detail.name}</Text>
-            <Text selectable className={`mt-2 text-sm leading-6 ${detail.description ? "text-gray-700" : "text-gray-400"}`}>{detail.description || "No description provided."}</Text>
+            <Text selectable className={`mt-2 text-sm leading-6 ${detail.description ? "text-gray-700" : "text-gray-500"}`}>{detail.description || "No description provided."}</Text>
             <View className="mt-4 gap-1.5 rounded-lg bg-gray-50 p-3">
               <Text className="text-sm text-gray-700"><Text className="font-semibold">Base price: </Text>{money(detail.base_price)}</Text>
               <Text className="text-sm text-gray-700"><Text className="font-semibold">Turnaround: </Text>{detail.estimated_timeframe || "Not specified"}</Text>

@@ -168,6 +168,11 @@ export default function CompleteProfile() {
           Use a different account
         </Text>
       </View>
+      <View className="mt-3 flex-row justify-center">
+        <Text onPress={() => router.push("/delete-account")} accessibilityRole="button" className="text-sm font-medium text-gray-500">
+          Delete this account instead
+        </Text>
+      </View>
     </AuthShell>
   );
 }

@@ -165,7 +165,7 @@ function DisputeDetail({ disputeId, onDecided, onClose }) {
             {d.estimated_cost !== null && d.estimated_cost !== undefined ? `\n${quotationTermsText(d)}` : ""}
           </AdminDetail>
 
-          <Text className="mb-2 mt-1 text-xs font-semibold uppercase text-gray-400">History</Text>
+          <Text className="mb-2 mt-1 text-xs font-semibold uppercase text-gray-500">History</Text>
           {data.history.length ? (
             data.history.map((entry) => (
               <View

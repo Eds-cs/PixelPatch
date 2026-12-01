@@ -16,25 +16,35 @@ export const SUSPENDED_CODE = "ACCOUNT_SUSPENDED";
 export const SUSPENDED_MESSAGE =
   "This account has been suspended. Contact PixelPatch support through the Help page if you think this is a mistake.";
 
+export const DELETED_CODE = "ACCOUNT_DELETED";
+export const DELETED_MESSAGE = "This account has been deleted.";
+
 /**
- * true when the account is suspended. If the database can't answer, the
- * request is allowed (and logged) rather than locking everyone out.
+ * "DELETED", "SUSPENDED" or null. A deleted account (users.deleted_at,
+ * utils/accountDeletion.js) is blocked like a suspended one: its old sessions
+ * stop working. If the database can't answer, the request is allowed (and
+ * logged) rather than locking everyone out.
  */
-export async function isSuspended(userId) {
+export async function accountBlock(userId) {
   const id = Number(userId);
-  if (!Number.isSafeInteger(id) || id <= 0) return false;
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
   const hit = cache.get(id);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.suspended;
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.block;
   try {
-    const [[row]] = await db.promise().query("SELECT suspended_at FROM users WHERE id = ? LIMIT 1", [id]);
-    const suspended = Boolean(row?.suspended_at);
-    cache.set(id, { suspended, at: Date.now() });
+    const [[row]] = await db.promise().query("SELECT suspended_at, deleted_at FROM users WHERE id = ? LIMIT 1", [id]);
+    const block = row?.deleted_at ? "DELETED" : row?.suspended_at ? "SUSPENDED" : null;
+    cache.set(id, { block, at: Date.now() });
     if (cache.size > 10000) cache.delete(cache.keys().next().value);
-    return suspended;
+    return block;
   } catch (err) {
     console.error("suspension check failed:", { code: err.code });
-    return false;
+    return null;
   }
+}
+
+/** true when the account is suspended or deleted. */
+export async function isSuspended(userId) {
+  return Boolean(await accountBlock(userId));
 }
 
 /** Call after changing users.suspended_at. */

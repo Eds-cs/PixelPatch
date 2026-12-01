@@ -236,7 +236,7 @@ export default function Devices() {
                 </Text>
               ) : null}
               {item.serial_number ? (
-                <Text className="mt-0.5 text-xs text-gray-400">SN: {item.serial_number}</Text>
+                <Text className="mt-0.5 text-xs text-gray-500">SN: {item.serial_number}</Text>
               ) : null}
               {usedCount(item) ? (
                 <Text className="mt-1 text-xs text-teal-800">

@@ -53,7 +53,7 @@ function requestDate(repair) {
 
 function PaymentLabel({ repair }) {
   if (["rejected", "cancelled"].includes(getRepairQueueStage(repair))) {
-    return <Text className="text-xs text-gray-400">Payment not applicable</Text>;
+    return <Text className="text-xs text-gray-500">Payment not applicable</Text>;
   }
   const status = String(repair.payment_status ?? "").toUpperCase();
   const paid = status === "PAID";
@@ -90,7 +90,7 @@ function QueueItem({ repair, desktop, mobile, onPress }) {
             </View>
             <View className="flex-1">
               <View className="flex-row flex-wrap items-center gap-2">
-                <Text className="text-xs font-semibold text-gray-400">#{repair.id}</Text>
+                <Text className="text-xs font-semibold text-gray-500">#{repair.id}</Text>
                 {stage === "new" ? <Text className="text-xs font-semibold text-amber-700">Decision needed</Text> : null}
                 {/* Warranty claims (business rule 9): one waiting for an answer, or a warranty repair. */}
                 {Number(repair.open_warranty_claims) > 0 ? <Text className="text-xs font-semibold text-amber-700">Warranty claim waiting</Text> : null}
@@ -126,7 +126,7 @@ function QueueItem({ repair, desktop, mobile, onPress }) {
           <View className="mt-4 border-t border-gray-100 pt-3">
             <View className="flex-row flex-wrap items-center justify-between gap-2">
               <PaymentLabel repair={repair} />
-              <Text className="text-xs text-gray-400">Requested {date}</Text>
+              <Text className="text-xs text-gray-500">Requested {date}</Text>
             </View>
             <View className={`mt-3 flex-row items-center ${mobile ? "justify-between" : "justify-end gap-2"}`}>
               <Text className="text-sm font-semibold text-primary">{action}</Text>
@@ -224,7 +224,7 @@ export default function BusinessRepairs() {
               {FILTERS.map((item) => (
                 <Pressable key={item.key} onPress={() => setFilter(item.key)} accessibilityRole="button" accessibilityState={{ selected: filter === item.key }} className={`min-h-11 flex-row items-center gap-2 rounded-lg px-3 py-2 ${filter === item.key ? "bg-primary" : "bg-gray-50"}`}>
                   <Text className={`text-sm font-semibold ${filter === item.key ? "text-white" : "text-gray-600"}`}>{item.label}</Text>
-                  <Text className={`text-xs ${filter === item.key ? "text-primary-soft" : "text-gray-400"}`}>{counts[item.key] || 0}</Text>
+                  <Text className={`text-xs ${filter === item.key ? "text-primary-soft" : "text-gray-500"}`}>{counts[item.key] || 0}</Text>
                 </Pressable>
               ))}
             </View>
@@ -252,7 +252,7 @@ export default function BusinessRepairs() {
           {isDesktop && filtered.length ? (
             <View className="mb-2 flex-row gap-4 px-4">
               {[["Device & customer", 3], ["Issue & services", 3], ["Status & payment", 2], ["Requested / action", 2]].map(([label, flex]) => (
-                <Text key={label} style={{ flex }} className="text-xs font-semibold uppercase text-gray-400">{label}</Text>
+                <Text key={label} style={{ flex }} className="text-xs font-semibold uppercase text-gray-500">{label}</Text>
               ))}
             </View>
           ) : null}

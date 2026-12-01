@@ -144,7 +144,10 @@ export default function BusinessReviews() {
                 const percent = summary.rated ? Math.round(count / summary.rated * 100) : 0;
                 return (
                   <Pressable key={stars} onPress={() => setRating(rating === stars ? 0 : stars)} accessibilityRole="button" accessibilityLabel={`${stars} stars: ${count} reviews, ${percent} percent`} accessibilityState={{ selected: rating === stars }} className={`min-h-11 flex-row items-center gap-2 rounded-lg px-2 ${rating === stars ? "bg-teal-50" : ""}`}>
-                    <Text className="text-sm text-gray-600">{stars} ★</Text>
+                    <View className="w-9 flex-row items-center gap-1">
+                      <Text className="text-sm text-gray-600">{stars}</Text>
+                      <Ionicons name="star" size={13} color="#f59e0b" />
+                    </View>
                     <View className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
                       <View style={{ width: `${percent}%`, height: "100%", backgroundColor: "#f59e0b" }} />
                     </View>
@@ -182,7 +185,7 @@ export default function BusinessReviews() {
               <Text className="mt-1 text-xs text-gray-500">{item.rating} out of 5</Text>
             </View>
           </View>
-          <Text className={`mt-4 text-base leading-6 ${item.comment?.trim() ? "text-gray-800" : "text-gray-400"}`}>{item.comment?.trim() || "No written feedback provided."}</Text>
+          <Text className={`mt-4 text-base leading-6 ${item.comment?.trim() ? "text-gray-800" : "text-gray-500"}`}>{item.comment?.trim() || "No written feedback provided."}</Text>
 
           <View className={`mt-4 border-t border-gray-100 pt-1 ${isMobile ? "" : "flex-row gap-6"}`}>
             <View className="flex-1">

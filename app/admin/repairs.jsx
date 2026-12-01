@@ -84,7 +84,7 @@ function RepairRow({ repair, view, onPress }) {
 function Section({ title, children }) {
   return (
     <View className="mb-4">
-      <Text className="mb-2 text-xs font-semibold uppercase text-gray-400">{title}</Text>
+      <Text className="mb-2 text-xs font-semibold uppercase text-gray-500">{title}</Text>
       {children}
     </View>
   );

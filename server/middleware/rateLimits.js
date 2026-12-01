@@ -64,6 +64,22 @@ export const signupCodeLimiter = rateLimit({
   ...tooMany("Too many verification codes requested. Please wait 15 minutes and try again."),
 });
 
+// Checking a password-reset code on its own screen. Each code also allows
+// only five wrong guesses.
+export const resetVerifyLimiter = rateLimit({
+  windowMs: 15 * MINUTE,
+  limit: 20,
+  ...tooMany("Too many attempts. Please wait 15 minutes and try again."),
+});
+
+// Confirming account deletion with a password (failed tries only).
+export const accountDeleteLimiter = rateLimit({
+  windowMs: 15 * MINUTE,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  ...tooMany("Too many attempts. Please wait 15 minutes and try again."),
+});
+
 // Checking a sign-up code on its own screen. Each code also allows only five
 // wrong guesses (utils/verificationCodes.js).
 export const signupVerifyLimiter = rateLimit({

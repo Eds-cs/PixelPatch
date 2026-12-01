@@ -97,7 +97,7 @@ export function AdminDetail({ icon, label, children }) {
     <View className="mb-3 flex-row items-start">
       <Ionicons name={icon} size={16} color={COLORS.textMuted} style={{ marginTop: 2 }} />
       <View className="ml-2 flex-1">
-        <Text className="text-xs font-semibold uppercase text-gray-400">{label}</Text>
+        <Text className="text-xs font-semibold uppercase text-gray-500">{label}</Text>
         <Text className="mt-0.5 text-sm text-gray-800">{children}</Text>
       </View>
     </View>

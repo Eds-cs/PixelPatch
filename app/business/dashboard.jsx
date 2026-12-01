@@ -140,7 +140,7 @@ function DashboardContent({ range, onRangeChange }) {
             <Ionicons name={stat.icon} size={21} color={COLORS.primary} />
             <Text className="mt-3 text-xs font-medium text-gray-500">{stat.label}</Text>
             <Text className="mt-1 text-xl font-bold text-gray-900">{stat.value ?? 0}</Text>
-            <Text className="mt-2 text-xs leading-4 text-gray-400">{stat.scope}</Text>
+            <Text className="mt-2 text-xs leading-4 text-gray-500">{stat.scope}</Text>
           </View>
         ))}
       </View>
@@ -160,9 +160,9 @@ function DashboardContent({ range, onRangeChange }) {
               ))}
             </View>
           </View>
-          <Text className="text-xs font-medium uppercase text-gray-400">Paid revenue · {period}</Text>
+          <Text className="text-xs font-medium uppercase text-gray-500">Paid revenue · {period}</Text>
           <Text className="mb-1 mt-2 text-3xl font-bold text-primary">{money(revenueTotal)}</Text>
-          <Text className="mb-6 text-xs text-gray-400">{range === "year" ? "Monthly totals for the current year" : "Daily totals by day of the month"}</Text>
+          <Text className="mb-6 text-xs text-gray-500">{range === "year" ? "Monthly totals for the current year" : "Daily totals by day of the month"}</Text>
           <RevenueBars rows={revenueRows} range={range} />
         </View>
 
@@ -181,7 +181,7 @@ function DashboardContent({ range, onRangeChange }) {
               <Text className="text-base font-bold text-gray-900">{item.value || 0}</Text>
             </View>
           ))}
-          <Text className="mb-4 mt-3 text-xs leading-5 text-gray-400">Accepted includes requests that are in progress or completed. These counts are not separate totals.</Text>
+          <Text className="mb-4 mt-3 text-xs leading-5 text-gray-500">Accepted includes requests that are in progress or completed. These counts are not separate totals.</Text>
           <Button title="Open repair workspace" variant="outline" onPress={() => router.push("/business/repairs")} />
         </View>
       </View>

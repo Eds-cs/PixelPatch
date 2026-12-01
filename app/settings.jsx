@@ -39,7 +39,8 @@ function LinkRow({ icon, label, href }) {
 }
 
 export default function Settings() {
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
+  const router = useRouter();
 
   const confirmLogout = () => {
     if (Platform.OS === "web") {
@@ -88,6 +89,18 @@ export default function Settings() {
       </View>
 
       <Button title="Sign out" variant="outline" onPress={confirmLogout} />
+
+      {/* Only the owner deletes their account; admin accounts can't. */}
+      {!isAdmin ? (
+        <Pressable
+          onPress={() => router.push("/delete-account")}
+          accessibilityRole="button"
+          className="mt-6 flex-row items-center justify-center gap-2 rounded-lg py-3 active:bg-red-50"
+        >
+          <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
+          <Text className="text-sm font-semibold text-red-700">Delete my account</Text>
+        </Pressable>
+      ) : null}
       <View className="h-8" />
     </ScrollView>
   );
