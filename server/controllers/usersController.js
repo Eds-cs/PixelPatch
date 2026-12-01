@@ -78,15 +78,3 @@ export const updateUser = (req, res) => {
     }
   );
 };
-
-// Delete user
-export const deleteUser = (req, res) => {
-  if (String(req.user.id) !== String(req.params.id)) {
-    return res.status(403).json({ error: "You can only delete your own user record" });
-  }
-
-  db.query("DELETE FROM users WHERE id = ?", [req.params.id], err => {
-    if (err) { console.error("users:", err.code); return res.status(500).json({ error: "Server error" }); }
-    res.json({ message: "User deleted" });
-  });
-};

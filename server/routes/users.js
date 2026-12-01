@@ -4,7 +4,6 @@ import {
   getUserById,
   createUser,
   updateUser,
-  deleteUser,
 } from "../controllers/usersController.js";
 import { authRequired } from "../middleware/authMiddleware.js";
 
@@ -25,6 +24,8 @@ router.get("/", authRequired, getUsers);
 router.get("/:id", authRequired, getUserById);
 router.post("/", authRequired, USER_TEXT, createUser);
 router.put("/:id", authRequired, USER_TEXT, updateUser);
-router.delete("/:id", authRequired, deleteUser);
+// Deleting an account: POST /auth/account/delete (utils/accountDeletion.js).
+// A raw DELETE of the users row used to live here; the database refused it
+// for almost every account, and it would have erased shops' records.
 
 export default router;

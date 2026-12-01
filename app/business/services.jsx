@@ -52,7 +52,7 @@ function Methods({ service }) {
           <Ionicons name={method.icon} size={14} color={COLORS.textMuted} />
           <Text className="text-xs font-medium text-gray-600">{method.label}</Text>
         </View>
-      )) : <Text className="text-xs text-gray-400">Service methods not specified</Text>}
+      )) : <Text className="text-xs text-gray-500">Service methods not specified</Text>}
     </View>
   );
 }
@@ -221,7 +221,7 @@ export default function BusinessServices() {
                   <View className="flex-1">
                     <Text className={`text-xs font-medium text-gray-500 ${isMobile ? "" : "mt-3"}`}>{stat.label}</Text>
                     <Text className="mt-1 text-2xl font-bold text-gray-900">{stat.value}</Text>
-                    <Text className="mt-1 text-xs leading-5 text-gray-400">{stat.note}</Text>
+                    <Text className="mt-1 text-xs leading-5 text-gray-500">{stat.note}</Text>
                   </View>
                 </View>
               ))}
@@ -245,7 +245,7 @@ export default function BusinessServices() {
               <Text className="text-sm text-gray-500">{filtered.length} of {services.length} services · tap a service to edit it</Text>
               {query || category || method || sort !== "name" ? <Pressable onPress={() => { setQuery(""); setCategory(""); setMethod(""); setSort("name"); }} accessibilityRole="button" className="min-h-11 justify-center"><Text className="text-sm font-semibold text-primary">Reset filters</Text></Pressable> : null}
             </View>
-            {isDesktop && filtered.length ? <View className="mb-2 flex-row gap-5 px-4">{[["Service", 4], ["Service options", 3], ["Base price", 2]].map(([label, flex]) => <Text key={label} style={{ flex }} className="text-xs font-semibold uppercase text-gray-400">{label}</Text>)}</View> : null}
+            {isDesktop && filtered.length ? <View className="mb-2 flex-row gap-5 px-4">{[["Service", 4], ["Service options", 3], ["Base price", 2]].map(([label, flex]) => <Text key={label} style={{ flex }} className="text-xs font-semibold uppercase text-gray-500">{label}</Text>)}</View> : null}
           </View>
         }
         renderItem={({ item }) => (
@@ -259,15 +259,18 @@ export default function BusinessServices() {
                 <Text className="text-base font-bold text-gray-900">{item.name || "Unnamed service"}</Text>
                 {item.review_status === "REJECTED" && item.review_note ? <Text className="mt-2 rounded-lg bg-red-50 p-2 text-xs leading-5 text-red-700">Admin: {item.review_note}</Text> : null}
                 <Text numberOfLines={2} className="mt-2 text-sm leading-5 text-gray-500">{item.description || "No service description provided."}</Text>
-                {Number(item.request_count) ? <Text className="mt-2 text-xs text-gray-400">Used in {item.request_count} repair request{Number(item.request_count) === 1 ? "" : "s"}</Text> : null}
+                {Number(item.request_count) ? <Text className="mt-2 text-xs text-gray-500">Used in {item.request_count} repair request{Number(item.request_count) === 1 ? "" : "s"}</Text> : null}
               </View>
               <View style={isDesktop ? { flex: 3, minWidth: 0 } : undefined} className={isDesktop ? "" : "mt-4"}>
                 <Methods service={item} />
                 <Text className="mt-3 text-xs leading-5 text-gray-500">Estimated turnaround: {item.estimated_timeframe || "Not specified"}</Text>
               </View>
               <View style={isDesktop ? { flex: 2, minWidth: 0 } : undefined} className={isDesktop ? "" : "mt-4 flex-row flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3"}>
-                <View><Text className="text-xs text-gray-400">Base price</Text><Text className="mt-1 text-lg font-bold text-primary">{money(item.base_price)}</Text></View>
-                <Text className="mt-3 text-sm font-semibold text-primary">Edit →</Text>
+                <View><Text className="text-xs text-gray-500">Base price</Text><Text className="mt-1 text-lg font-bold text-primary">{money(item.base_price)}</Text></View>
+                <View className="mt-3 flex-row items-center gap-1">
+                  <Text className="text-sm font-semibold text-primary">Edit service</Text>
+                  <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />
+                </View>
               </View>
             </View>
           </Pressable>

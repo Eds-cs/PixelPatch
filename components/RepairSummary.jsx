@@ -207,7 +207,7 @@ function LineItem({ icon, name, kind, price }) {
       </View>
       <View className="flex-1" style={{ minWidth: 0 }}>
         <Text className="text-sm font-medium text-gray-900">{name}</Text>
-        <Text className="text-xs text-gray-400">{kind}</Text>
+        <Text className="text-xs text-gray-500">{kind}</Text>
       </View>
       <Text className="text-sm font-semibold text-gray-900">{price}</Text>
     </View>
@@ -222,7 +222,7 @@ function InfoTile({ icon, label, value, muted }) {
       </View>
       <View className="flex-1">
         <Text className="text-xs text-gray-500">{label}</Text>
-        <Text className={`text-sm font-semibold ${muted ? "text-gray-400" : "text-gray-900"}`}>{value}</Text>
+        <Text className={`text-sm font-semibold ${muted ? "text-gray-500" : "text-gray-900"}`}>{value}</Text>
       </View>
     </View>
   );
@@ -306,7 +306,7 @@ export function QuotationSection({ quotation, clientApproved = null, viewer = "c
         <View className={isDesktop ? "mt-5 flex-row items-start gap-10" : ""}>
         <View style={isDesktop ? { flex: 1, minWidth: 0 } : undefined}>
         {/* What's included */}
-        <Text className={`mb-1 ${isDesktop ? "" : "mt-5"} text-xs font-semibold uppercase tracking-wide text-gray-400`}>{"What's included"}</Text>
+        <Text className={`mb-1 ${isDesktop ? "" : "mt-5"} text-xs font-semibold uppercase tracking-wide text-gray-500`}>{"What's included"}</Text>
         {services.map((service, index) => (
           <LineItem key={`service-${service.id ?? index}`} icon="construct-outline" kind="Service" name={service.name ?? "Service"} price={formatPeso(service.price ?? service.base_price)} />
         ))}
@@ -322,7 +322,7 @@ export function QuotationSection({ quotation, clientApproved = null, viewer = "c
         </View>
         <View style={isDesktop ? { flex: 1, minWidth: 0 } : undefined}>
         {/* How it's paid (lib/paymentTerms.js) */}
-        <Text className={`mb-3 ${isDesktop ? "" : "mt-6"} text-xs font-semibold uppercase tracking-wide text-gray-400`}>{viewer === "shop" ? "How the client pays" : "How you'll pay"}</Text>
+        <Text className={`mb-3 ${isDesktop ? "" : "mt-6"} text-xs font-semibold uppercase tracking-wide text-gray-500`}>{viewer === "shop" ? "How the client pays" : "How you'll pay"}</Text>
         {depositPercent === 100 ? (
           <PayStep step={1} last title="Pay in full online" detail={`${you} the whole amount online before work starts.`} amount={formatPeso(deposit)} />
         ) : depositPercent === 0 ? (

@@ -304,6 +304,29 @@ layouts. Verify navigation, readable content, reachable actions, and scrolling.
 Lint and a successful build do not prove visual responsiveness; report any
 device or visual checks that could not be performed.
 
+## Terms and privacy policies are always pop-ups (decided 2026-12-01)
+
+Every Terms of Service and Privacy Policy, client or business, opens in a
+pop-up (`components/PolicyModal.jsx`) wherever the app shows or links to it:
+forms, sign-in, sign-up, settings, help, anywhere. Never link or navigate to
+a policy page from inside the app.
+
+* Text lives only in `lib/policies/` (`client.js`: `TERMS`, `PRIVACY`;
+  `business.js`: `BUSINESS_TERMS`, `BUSINESS_PRIVACY`). Don't copy it into
+  screens.
+* Use `ConsentCheckbox` (opens the client policies by default; pass
+  `onOpenTerms`/`onOpenPrivacy` for others) or `PolicyButton` +
+  `PolicyModal`.
+* `/terms` and `/privacy` remain only as public web addresses for people
+  outside the app (Google's sign-in setup needs a privacy policy URL).
+
+## Google sign-in goes below the email form (decided 2026-12-01)
+
+On every sign-in and sign-up screen, "Continue with Google" / "Sign up with
+Google" comes after the email inputs and their main button, separated by the
+"or" divider (`GoogleDivider`), with the Terms/Privacy agreement line under
+it. Never put Google above the inputs.
+
 ---
 
 # 7. Platform compatibility
@@ -1076,12 +1099,44 @@ bcryptjs
 * User objects sent to the app come from `publicUser` (never the password
   hash). `lib/auth.jsx` `refreshSession` now refreshes the stored user on
   every app start, not only when the role changed.
+* **Forgot password** (`app/(auth)/forgot-password.jsx`, three steps):
+  `POST /auth/forgot-password { email }` emails a code (same answer whether
+  or not the account exists), `POST /auth/forgot-password/verify { email,
+  code }` checks it and returns a single-use `reset_token` (10 minutes, only
+  its hash kept), then `POST /auth/reset-password { email, reset_token,
+  password }`. `reset-password` still takes `{ email, code, password }` for
+  older app versions. 5 wrong guesses per code; deleted accounts can't reset.
+  Sign-in then opens with the email filled in.
 * **Code emails** (sign-up, password reset, business email) share one
   design: `codeEmail` in `server/utils/codeEmail.js` (HTML plus a plain-text
   copy, the code in the subject). Use it for any new one-time-code email.
-* **Terms and Privacy** text lives in `lib/policies/client.js`; sign-in and
-  sign-up show it in a pop-up (`PolicyModal`), and `/terms` and `/privacy`
-  stay as public pages (Google's sign-in setup needs a privacy policy URL).
+* **Terms and Privacy** text lives in `lib/policies/client.js` and always
+  opens in a pop-up (see "Terms and privacy policies are always pop-ups" in
+  section 6).
+
+## Deleting an account (since 2026-12-01)
+
+Only the account owner can delete their account (agreed 2026-12-01; admins
+can't delete anyone): Settings → "Delete my account" (`app/delete-account.jsx`).
+
+* `GET /auth/account/deletion` → `{ can_delete, blockers, confirm_with }`,
+  `POST /auth/account/delete { password }` or `{ google_credential }` (Google
+  accounts without a password). Logic in `server/utils/accountDeletion.js`.
+* Refused while: admin account, owns a shop (even a pending application),
+  is a shop member, has an unfinished repair, a repair completed less than 7
+  days ago (dispute period), an unsettled dispute, or an open/escalated
+  warranty claim.
+* The `users` row is anonymised, never removed (repairs, payments, reviews,
+  disputes and chats are also the shops' records): name "Deleted user",
+  email `deleted-<id>@deleted.invalid`, phone/birthday/photo/password
+  cleared, `deleted_at` set. Unused addresses and devices are deleted; used
+  ones keep only the barangay / brand and model. AI chats, notifications and
+  open shop invites to the email are removed. Profile and device photo files
+  are deleted.
+* `deleted_at` blocks every session like a suspension (`accountBlock` in
+  `utils/accountStatus.js`, `401 { code: "ACCOUNT_DELETED" }`). Admins see
+  "Deleted" and can't suspend or reactivate it.
+* The old `DELETE /users/:id` was removed.
 
 ## Suspended accounts (since 2026-11-24)
 
@@ -2723,6 +2778,8 @@ phone           varchar(20) NULL   (optional; nullable since 2026-11-16)
 password_hash   varchar(255) NOT NULL
 photo_url       longtext NULL
 suspended_at, suspended_reason (varchar 500), suspended_by (int, no FK)   NULL   (added 2026-11-24; section 18)
+deleted_at      datetime NULL   (the owner deleted the account; details anonymised; added 2026-12-01,
+                server/sql/2026-12-01_account_deletion.sql; section 18)
 created_at, updated_at   datetime (defaults / auto-update)
 ```
 

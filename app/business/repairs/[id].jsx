@@ -309,9 +309,10 @@ export default function BusinessRepairDetail() {
       <View className="mb-4 rounded-2xl border border-gray-200 bg-white p-5">
         <View className="flex-row flex-wrap items-start justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-xs font-semibold uppercase tracking-wide text-gray-400">Repair #{id}</Text>
-            <Text accessibilityRole="header" className="mt-2 text-2xl font-bold text-gray-900">{repair.deviceType || "Repair details"}</Text>
-            <Text className="mt-1 text-sm text-gray-500">{repair.client || "Client"}</Text>
+            <Text accessibilityRole="header" className="text-2xl font-bold text-gray-900">{repair.deviceType || "Repair details"}</Text>
+            <Text className="mt-1 text-sm text-gray-600">
+              Repair #{id} · {repair.client || "Client"}
+            </Text>
           </View>
           <RepairStatusBadge status={status} decision={decision} clientApproved={repair.clientApproved} />
         </View>
@@ -513,9 +514,12 @@ export default function BusinessRepairDetail() {
                     selected ? "border-primary bg-teal-50" : "border-gray-200 bg-white"
                   }`}
                 >
-                  <Text className={`mr-3 text-base ${selected ? "text-teal-800" : "text-gray-400"}`}>
-                    {selected ? "✓" : "□"}
-                  </Text>
+                  <Ionicons
+                    name={selected ? "checkbox" : "square-outline"}
+                    size={22}
+                    color={selected ? COLORS.primary : COLORS.textMuted}
+                    style={{ marginRight: 12 }}
+                  />
                   <View className="flex-1">
                     <Text className="text-sm font-semibold text-gray-900">{service.name}</Text>
                     <Text className="text-xs text-gray-500">{service.category}</Text>

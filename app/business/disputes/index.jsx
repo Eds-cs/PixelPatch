@@ -78,7 +78,7 @@ export default function BusinessDisputes() {
             <Text className="text-sm text-gray-500">{filtered.length} of {disputes.length} disputes</Text>
             {query || status || sort !== "newest" ? <Pressable onPress={() => { setQuery(""); setStatus(""); setSort("newest"); }} accessibilityRole="button" className="min-h-11 justify-center"><Text className="text-sm font-semibold text-primary">Reset filters</Text></Pressable> : null}
           </View>
-          {isDesktop && filtered.length ? <View className="mb-2 flex-row gap-5 px-4">{[["Customer & repair", 3], ["Client's concern", 4], ["Resolution", 3]].map(([label, flex]) => <Text key={label} style={{ flex }} className="text-xs font-semibold uppercase text-gray-400">{label}</Text>)}</View> : null}
+          {isDesktop && filtered.length ? <View className="mb-2 flex-row gap-5 px-4">{[["Customer & repair", 3], ["Client's concern", 4], ["Resolution", 3]].map(([label, flex]) => <Text key={label} style={{ flex }} className="text-xs font-semibold uppercase text-gray-500">{label}</Text>)}</View> : null}
         </View>
       }
       renderItem={({ item }) => (
@@ -86,15 +86,15 @@ export default function BusinessDisputes() {
           <View className={isDesktop ? "flex-row items-start gap-5" : ""}>
             <View style={isDesktop ? { flex: 3, minWidth: 0 } : undefined}>
               <View className="flex-row flex-wrap items-start justify-between gap-2">
-                <Text className="text-xs font-semibold text-gray-400">Dispute #{item.id}</Text>
+                <Text className="text-xs font-semibold text-gray-500">Dispute #{item.id}</Text>
                 {!isDesktop ? <DisputeStatusBadge status={item.status} /> : null}
               </View>
               <Text className="mt-2 text-base font-bold text-gray-900">{[item.first_name, item.last_name].filter(Boolean).join(" ") || "Client"}</Text>
               <Text className="mt-1 text-sm text-gray-600">{item.device_name || "Device not recorded"} · Repair #{item.request_id}</Text>
-              <Text className="mt-2 text-xs leading-5 text-gray-400">Filed {formatDisputeDate(item.created_at)}</Text>
+              <Text className="mt-2 text-xs leading-5 text-gray-500">Filed {formatDisputeDate(item.created_at)}</Text>
             </View>
             <View style={isDesktop ? { flex: 4, minWidth: 0 } : undefined} className={isDesktop ? "" : "mt-4"}>
-              <Text className="mb-1 text-xs font-semibold uppercase text-gray-400">Client concern</Text>
+              <Text className="mb-1 text-xs font-semibold uppercase text-gray-500">Client concern</Text>
               <Text numberOfLines={3} className="text-sm leading-5 text-gray-700">{item.complaint || "Open the dispute to review the client's explanation."}</Text>
               {item.proposed_resolution ? <Text className="mt-3 text-xs font-medium text-primary">Proposed: {resolutionLabel(item.proposed_resolution)}</Text> : null}
             </View>

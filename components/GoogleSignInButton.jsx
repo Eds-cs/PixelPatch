@@ -16,7 +16,7 @@ export function GoogleDivider() {
   return (
     <View className="my-5 flex-row items-center">
       <View className="h-px flex-1 bg-gray-200" />
-      <Text className="mx-3 text-xs text-gray-400">or</Text>
+      <Text className="mx-3 text-xs text-gray-500">or</Text>
       <View className="h-px flex-1 bg-gray-200" />
     </View>
   );

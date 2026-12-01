@@ -72,7 +72,7 @@ function FeedbackButtons({ message, onChange }) {
     <View className="mt-1 flex-row items-center">
       {button("UP", "thumbs-up", "Helpful reply")}
       {button("DOWN", "thumbs-down", "Unhelpful reply")}
-      {message.feedback ? <Text className="ml-1 text-xs text-gray-400">Thanks for the feedback</Text> : null}
+      {message.feedback ? <Text className="ml-1 text-xs text-gray-500">Thanks for the feedback</Text> : null}
       {failed ? <Text className="ml-1 text-xs text-red-600">Couldn&apos;t save</Text> : null}
     </View>
   );
@@ -208,12 +208,12 @@ function HistoryPanel({ conversations, loading, error, refreshing, onRefresh, ac
         <TextInput value={query} onChangeText={setQuery} placeholder="Search chats" maxLength={LIMITS.search} placeholderTextColor="#8A9B98" accessibilityLabel="Search conversations" autoCapitalize="none" className="h-10 flex-1 px-2 text-sm text-gray-900" />
       </View>
       <View className="mb-1 flex-row items-center justify-between gap-2 px-1">
-        <Text className="text-xs font-semibold uppercase tracking-wide text-gray-400">Recent</Text>
+        <Text className="text-xs font-semibold uppercase tracking-wide text-gray-500">Recent</Text>
         <Pressable onPress={onRefresh} disabled={refreshing || disabled} accessibilityRole="button" accessibilityLabel="Refresh conversations" className="h-9 w-9 items-center justify-center rounded-full active:bg-gray-200">
           {refreshing ? <ActivityIndicator size="small" color={COLORS.textMuted} /> : <Ionicons name="refresh-outline" size={16} color={COLORS.textMuted} />}
         </Pressable>
       </View>
-      {!CAN_HOVER ? <Text className="mb-2 px-1 text-xs text-gray-400">Press and hold a chat to rename or delete it.</Text> : null}
+      {!CAN_HOVER ? <Text className="mb-2 px-1 text-xs text-gray-500">Press and hold a chat to rename or delete it.</Text> : null}
       {loading ? <ActivityIndicator color={COLORS.primary} /> : error ? <View className="rounded-xl bg-red-50 p-3"><Text accessibilityRole="alert" className="text-sm leading-5 text-red-700">{error}</Text><Button title="Try again" variant="ghost" onPress={onRefresh} loading={refreshing} /></View> : filtered.map((item) => {
         const active = String(activeId) === String(item.id);
         const editing = editingId === item.id;
@@ -246,7 +246,7 @@ function HistoryPanel({ conversations, loading, error, refreshing, onRefresh, ac
                   className="h-11 rounded-lg border border-teal-300 bg-white px-3 text-sm text-gray-900"
                 />
                 <View className="mt-1 flex-row items-center justify-between">
-                  <Text className="text-xs text-gray-400">{draft.trim().length}/{TITLE_MAX}</Text>
+                  <Text className="text-xs text-gray-500">{draft.trim().length}/{TITLE_MAX}</Text>
                   <View className="flex-row">
                     <Pressable onPress={cancelRename} disabled={saving} accessibilityRole="button" className="min-h-11 justify-center px-3"><Text className="text-sm font-semibold text-gray-600">Cancel</Text></Pressable>
                     <Pressable onPress={() => saveRename(item)} disabled={saving} accessibilityRole="button" accessibilityState={{ busy: saving }} className="min-h-11 justify-center px-3">
@@ -277,7 +277,7 @@ function HistoryPanel({ conversations, loading, error, refreshing, onRefresh, ac
                   className={`min-h-11 flex-1 justify-center px-3 py-2 ${locked ? "opacity-60" : ""}`}
                 >
                   <View className="flex-row items-center gap-2"><Text numberOfLines={1} className={`flex-1 text-sm ${active ? "font-semibold text-gray-900" : "text-gray-700"}`}>{titleOf(item)}</Text>{String(loadingId) === String(item.id) ? <ActivityIndicator size="small" color={COLORS.primary} /> : null}</View>
-                  <Text className="mt-0.5 text-xs text-gray-400">{chatDate(item.updated_at)}</Text>
+                  <Text className="mt-0.5 text-xs text-gray-500">{chatDate(item.updated_at)}</Text>
                 </Pressable>
                 {/* Mouse: kept in the layout (just invisible and not clickable) so the
                     title never reflows on hover. Touch: only rendered once revealed,
@@ -568,7 +568,7 @@ export default function Assistant() {
                       </Pressable>
                     ))}
                   </View>
-                  <Text className="mt-5 text-center text-xs text-gray-400">Tapping a suggestion fills the message box. Review it, then press send.</Text>
+                  <Text className="mt-5 text-center text-xs text-gray-500">Tapping a suggestion fills the message box. Review it, then press send.</Text>
                 </View>
               }
               renderItem={({ item }) => {
@@ -580,7 +580,7 @@ export default function Assistant() {
                       <View className="rounded-3xl rounded-br-lg bg-primary px-4 py-3">
                         <Text selectable className="text-base leading-6 text-white">{item.text}</Text>
                       </View>
-                      {status ? <Text className={`mt-1.5 text-right text-xs ${item.failed ? "text-red-600" : "text-gray-400"}`}>{status}</Text> : null}
+                      {status ? <Text className={`mt-1.5 text-right text-xs ${item.failed ? "text-red-600" : "text-gray-500"}`}>{status}</Text> : null}
                     </View>
                   );
                 }
@@ -646,7 +646,7 @@ export default function Assistant() {
                 </Pressable>
               </View>
               <View className="mt-2 flex-row flex-wrap items-start justify-center gap-x-3">
-                <Text className="text-center text-xs leading-4 text-gray-400" style={{ flexShrink: 1 }}>{isMobile ? "Chats are saved. You can delete them any time." : "Chats are saved to your account. Delete one any time from your chat history."}</Text>
+                <Text className="text-center text-xs leading-4 text-gray-500" style={{ flexShrink: 1 }}>{isMobile ? "Chats are saved. You can delete them any time." : "Chats are saved to your account. Delete one any time from your chat history."}</Text>
                 {draft.length >= COUNTER_FROM ? <Text accessibilityLiveRegion="polite" className={`text-xs ${tooLong ? "text-red-600" : "text-gray-500"}`}>{draft.trim().length}/{MESSAGE_MAX}</Text> : null}
               </View>
             </View>

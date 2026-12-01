@@ -336,7 +336,7 @@ function Conversation({ chatId, initialDraft = "", fromAssistant = false }) {
                     <View className={`rounded-2xl px-3.5 py-2.5 ${corner} ${mine ? "bg-primary" : "bg-white"}`} style={mine ? undefined : { shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
                       <Text selectable className={`text-[15px] leading-6 ${mine ? "text-white" : "text-gray-900"}`}>{item.message_text}</Text>
                     </View>
-                    {lastOfGroup ? <Text className={`mt-1 text-[11px] text-gray-400 ${mine ? "mr-1" : "ml-1"}`}>{chatDate(item.timestamp, true)}</Text> : null}
+                    {lastOfGroup ? <Text className={`mt-1 text-[11px] text-gray-500 ${mine ? "mr-1" : "ml-1"}`}>{chatDate(item.timestamp, true)}</Text> : null}
                   </View>
                 </View>
               );
@@ -395,7 +395,7 @@ function Conversation({ chatId, initialDraft = "", fromAssistant = false }) {
                     {sending ? <ActivityIndicator size="small" color={canSend ? "#fff" : COLORS.primary} /> : <Ionicons name="arrow-up" size={20} color={canSend ? "#fff" : COLORS.textMuted} />}
                   </Pressable>
                 </View>
-                {isDesktop ? <Text className="mt-1.5 text-right text-[11px] text-gray-400">Enter to send · Shift + Enter for a new line</Text> : null}
+                {isDesktop ? <Text className="mt-1.5 text-right text-[11px] text-gray-500">Enter to send · Shift + Enter for a new line</Text> : null}
               </>
             )}
           </View>

@@ -55,7 +55,7 @@ function nextStep(repair) {
   return "Check the assessment and quotation in your repair details.";
 }
 function PaymentState({ repair }) {
-  if (["rejected", "cancelled"].includes(stage(repair))) return <Text className="text-xs text-gray-400">Payment not applicable</Text>;
+  if (["rejected", "cancelled"].includes(stage(repair))) return <Text className="text-xs text-gray-500">Payment not applicable</Text>;
   const value = String(repair.payment_status || "").toUpperCase();
   const paid = value === "PAID";
   const failed = value === "FAILED";
@@ -118,7 +118,7 @@ export default function Repairs() {
                 <Ionicons name={stat.icon} size={22} color={COLORS.primary} />
                 <Text className="mt-3 text-2xl font-bold text-gray-900">{stat.value}</Text>
                 <Text className="mt-1 text-sm font-semibold text-gray-800">{stat.label}</Text>
-                <Text className="mt-1 text-xs leading-5 text-gray-400">{stat.note}</Text>
+                <Text className="mt-1 text-xs leading-5 text-gray-500">{stat.note}</Text>
               </View>
             ))}
           </View>
@@ -129,7 +129,7 @@ export default function Repairs() {
               {FILTERS.map((item) => (
                 <Pressable key={item.key} onPress={() => setFilter(item.key)} accessibilityRole="button" accessibilityState={{ selected: filter === item.key }} className={`min-h-11 flex-row items-center gap-2 rounded-lg px-3 py-2 ${filter === item.key ? "bg-primary" : "bg-gray-50"}`}>
                   <Text className={`text-sm font-semibold ${filter === item.key ? "text-white" : "text-gray-600"}`}>{item.label}</Text>
-                  <Text className={`text-xs ${filter === item.key ? "text-primary-soft" : "text-gray-400"}`}>{counts[item.key]}</Text>
+                  <Text className={`text-xs ${filter === item.key ? "text-primary-soft" : "text-gray-500"}`}>{counts[item.key]}</Text>
                 </Pressable>
               ))}
             </View>
@@ -147,7 +147,7 @@ export default function Repairs() {
               <Pressable onPress={refresh} disabled={refreshing} accessibilityRole="button" accessibilityState={{ busy: refreshing, disabled: refreshing }} className="min-h-11 justify-center"><Text className="text-sm font-semibold text-primary">{refreshing ? "Refreshing…" : "Refresh"}</Text></Pressable>
             </View>
           </View>
-          {isDesktop && filtered.length ? <View className="mb-2 flex-row gap-5 px-5">{[["Device & shop", 3], ["Repair update", 4], ["Request details", 2]].map(([label, flex]) => <Text key={label} style={{ flex }} className="text-xs font-semibold uppercase text-gray-400">{label}</Text>)}</View> : null}
+          {isDesktop && filtered.length ? <View className="mb-2 flex-row gap-5 px-5">{[["Device & shop", 3], ["Repair update", 4], ["Request details", 2]].map(([label, flex]) => <Text key={label} style={{ flex }} className="text-xs font-semibold uppercase text-gray-500">{label}</Text>)}</View> : null}
         </View>
       }
       renderItem={({ item }) => (
@@ -155,11 +155,11 @@ export default function Repairs() {
           <View className={isDesktop ? "flex-row items-start gap-5" : ""}>
             <View style={isDesktop ? { flex: 3, minWidth: 0 } : undefined}>
               <View className="mb-3 flex-row flex-wrap items-center justify-between gap-2">
-                <Text className="text-xs font-semibold text-gray-400">Repair #{item.id}</Text>
+                <Text className="text-xs font-semibold text-gray-500">Repair #{item.id}</Text>
                 {!isDesktop ? <RepairStatusBadge status={item.status} decision={item.decision} clientApproved={item.client_approved} /> : null}
               </View>
               <Text className="text-lg font-bold text-gray-900">{deviceName(item)}</Text>
-              {item.device_name && item.device_name !== deviceName(item) ? <Text className="mt-1 text-xs text-gray-400">{item.device_name}</Text> : null}
+              {item.device_name && item.device_name !== deviceName(item) ? <Text className="mt-1 text-xs text-gray-500">{item.device_name}</Text> : null}
               <View className="mt-3 flex-row items-start gap-2"><Ionicons name="storefront-outline" size={16} color={COLORS.textMuted} /><Text className="flex-1 text-sm text-gray-600">{item.shop_name || "Shop not specified"}</Text></View>
             </View>
             <View style={isDesktop ? { flex: 4, minWidth: 0 } : undefined} className={isDesktop ? "" : "mt-4"}>
@@ -168,7 +168,7 @@ export default function Repairs() {
               <View className="mt-3"><PaymentState repair={item} /></View>
             </View>
             <View style={isDesktop ? { flex: 2, minWidth: 0 } : undefined} className={isDesktop ? "" : "mt-4 border-t border-gray-100 pt-3"}>
-              <Text className="text-xs text-gray-400">Requested</Text>
+              <Text className="text-xs text-gray-500">Requested</Text>
               <Text className="mt-1 text-xs text-gray-600">{requestedDate(item)}</Text>
               <View className="mt-4 flex-row items-center gap-2"><Text className="text-sm font-bold text-primary">View repair</Text><Ionicons name="arrow-forward-outline" size={17} color={COLORS.primary} /></View>
             </View>

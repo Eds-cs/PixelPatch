@@ -413,7 +413,7 @@ export default function NewRequest() {
           ) : null}
           <Button title="Add photos" variant="outline" onPress={addAttachments} />
           {attachments.length ? (
-            <Text className="mt-2 text-xs text-gray-400">Tap a photo to remove it.</Text>
+            <Text className="mt-2 text-xs text-gray-500">Tap a photo to remove it.</Text>
           ) : null}
         </Card>
 

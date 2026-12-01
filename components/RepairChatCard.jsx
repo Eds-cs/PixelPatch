@@ -97,10 +97,10 @@ function Shell({ card, maxWidth, icon, iconColor, title, label, children, button
 function Latest({ text, at }) {
   return (
     <View className="mt-3 border-t border-gray-100 pt-3">
-      <Text className="text-xs font-semibold uppercase tracking-wide text-gray-400">Latest update</Text>
+      <Text className="text-xs font-semibold uppercase tracking-wide text-gray-500">Latest update</Text>
       <Text className="mt-1 text-sm leading-5 text-gray-700">{text}</Text>
       {chatTimestamp(at) ? (
-        <Text className="mt-0.5 text-xs text-gray-400">
+        <Text className="mt-0.5 text-xs text-gray-500">
           {new Date(chatTimestamp(at)).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
         </Text>
       ) : null}

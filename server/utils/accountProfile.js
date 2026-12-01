@@ -10,7 +10,7 @@ const CLIENT_ROLE = 1;
 
 /** The user's details as the app gets them (never the password hash). */
 export const USER_COLUMNS =
-  "id, role_id, first_name, middle_name, last_name, email, phone, birthdate, photo_url, suspended_at";
+  "id, role_id, first_name, middle_name, last_name, email, phone, birthdate, photo_url, password_hash <> '' AS has_password, suspended_at, deleted_at";
 
 /**
  * ["birthdate", "phone", "address"], or the ones of those still missing.
@@ -40,6 +40,8 @@ export function publicUser(user, missing = []) {
     email: user.email,
     phone: user.phone,
     photo_url: user.photo_url,
+    // false for Google accounts that never set one (Forgot password sets it).
+    has_password: Boolean(Number(user.has_password ?? 1)),
     missing_profile: missing,
   };
 }

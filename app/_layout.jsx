@@ -58,8 +58,9 @@ const ADMIN_SHARED = ["settings", "help", "about", "terms", "privacy"];
 const COMPLETE_PROFILE = "complete-profile";
 // Screens a client without a Zamboanga City address may still open
 // ("Finish setting up" asks for one itself).
-const NO_ADDRESS_ALLOWED = ["addresses", COMPLETE_PROFILE, "settings", "help", "about", "terms", "privacy"];
-const PROFILE_NOT_NEEDED = [COMPLETE_PROFILE, "help", "about", "terms", "privacy"];
+// Anyone may delete their account without finishing these first.
+const NO_ADDRESS_ALLOWED = ["addresses", COMPLETE_PROFILE, "settings", "delete-account", "help", "about", "terms", "privacy"];
+const PROFILE_NOT_NEEDED = [COMPLETE_PROFILE, "settings", "delete-account", "help", "about", "terms", "privacy"];
 
 // Websites have the browser's back button: title bars keep their title but
 // drop the back arrow there (lib/navigation.js). Phones keep the default arrow.

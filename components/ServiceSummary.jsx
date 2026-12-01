@@ -43,7 +43,7 @@ export function ServiceRating({ rating, average = false }) {
     <View className="flex-row flex-wrap items-center gap-1">
       <Ionicons name={hasRating ? "star" : "star-outline"} size={14} color={hasRating ? "#f59e0b" : COLORS.textMuted} />
       <Text className="text-xs font-semibold text-gray-600">{hasRating ? value.toFixed(1) : "Not yet rated"}</Text>
-      {average && hasRating ? <Text className="text-xs text-gray-400">avg. shop rating</Text> : null}
+      {average && hasRating ? <Text className="text-xs text-gray-500">avg. shop rating</Text> : null}
     </View>
   );
 }

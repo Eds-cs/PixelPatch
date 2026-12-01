@@ -51,7 +51,7 @@ export const listUsers = async (req, res) => {
       params
     );
     const [users] = await db.promise().query(
-      `SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.role_id, u.created_at, u.suspended_at,
+      `SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.role_id, u.created_at, u.suspended_at, u.deleted_at,
               s.id AS shop_id, s.name AS shop_name, s.is_verified AS shop_verified,
               (SELECT COUNT(*) FROM service_requests sr WHERE sr.client_id = u.id) AS repair_count
        FROM users u ${shopJoin}
@@ -89,7 +89,7 @@ export const getUser = async (req, res) => {
   try {
     const [[user]] = await db.promise().query(
       `SELECT u.id, u.first_name, u.middle_name, u.last_name, u.suffix, u.email, u.phone, u.role_id, u.created_at,
-              u.suspended_at, u.suspended_reason,
+              u.suspended_at, u.suspended_reason, u.deleted_at,
               CONCAT_WS(' ', admin.first_name, admin.last_name) AS suspended_by_name,
               (SELECT COUNT(*) FROM devices d WHERE d.user_id = u.id) AS device_count,
               (SELECT COUNT(*) FROM addresses a WHERE a.user_id = u.id) AS address_count,
@@ -134,8 +134,9 @@ export const suspendUser = async (req, res) => {
   if (id === Number(req.user.id)) return res.status(400).json({ message: "You can't suspend your own account." });
 
   try {
-    const [[user]] = await db.promise().query("SELECT role_id, suspended_at FROM users WHERE id = ?", [id]);
+    const [[user]] = await db.promise().query("SELECT role_id, suspended_at, deleted_at FROM users WHERE id = ?", [id]);
     if (!user) return res.status(404).json({ message: "Account not found" });
+    if (user.deleted_at) return res.status(409).json({ message: "This account was deleted by its owner." });
     if (Number(user.role_id) === ROLES.ADMIN) {
       return res.status(409).json({ message: "Admin accounts can't be suspended here." });
     }
@@ -159,7 +160,7 @@ export const reactivateUser = async (req, res) => {
   if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ message: "Invalid account" });
   try {
     const [result] = await db.promise().query(
-      "UPDATE users SET suspended_at = NULL, suspended_reason = NULL, suspended_by = NULL WHERE id = ? AND suspended_at IS NOT NULL",
+      "UPDATE users SET suspended_at = NULL, suspended_reason = NULL, suspended_by = NULL WHERE id = ? AND suspended_at IS NOT NULL AND deleted_at IS NULL",
       [id]
     );
     if (!result.affectedRows) return res.status(409).json({ message: "This account isn't suspended." });

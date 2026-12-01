@@ -12,6 +12,9 @@
 import { useEffect, useRef, useState } from "react";
 import { BackHandler, Platform, Text, View } from "react-native";
 import { Link, useLocalSearchParams } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+
+import { COLORS } from "../../constants/theme";
 
 import AuthShell, { AreaBadge } from "../../components/AuthShell";
 import Button from "../../components/Button";
@@ -327,18 +330,19 @@ export default function SignUp() {
           <AreaBadge />
         </View>
         {formError}
+        <Button title="Sign up with email" onPress={() => setStep(1)} />
+        {/* Google goes below the email option (AGENTS.md section 6). */}
         {isGoogleConfigured() ? (
           <>
+            <GoogleDivider />
             <GoogleSignInButton label="Sign up with Google" onError={(message) => setErrors(message ? { form: message } : {})} />
             <Text className="mt-2 text-center text-xs leading-5 text-gray-500">
               By continuing with Google you agree to the{" "}
               <PolicyButton onPress={() => setPolicy(TERMS)}>Terms of Service</PolicyButton> and{" "}
               <PolicyButton onPress={() => setPolicy(PRIVACY)}>Privacy Policy</PolicyButton>. You must be {MIN_AGE} or older.
             </Text>
-            <GoogleDivider />
           </>
         ) : null}
-        <Button title="Sign up with email" variant={isGoogleConfigured() ? "outline" : "primary"} onPress={() => setStep(1)} />
 
         <View className="mt-8 flex-row flex-wrap justify-center">
           <Text className="text-sm text-gray-600">Already have an account? </Text>
@@ -600,7 +604,12 @@ export default function SignUp() {
           onSubmitEditing={createAccount}
           returnKeyType="go"
         />
-        {passwordsMatch ? <Text className="-mt-3 mb-4 text-sm text-success">✓ Passwords match</Text> : null}
+        {passwordsMatch ? (
+          <View className="-mt-3 mb-4 flex-row items-center gap-1.5">
+            <Ionicons name="checkmark-circle" size={16} color={COLORS.success} />
+            <Text className="text-sm text-success">Passwords match</Text>
+          </View>
+        ) : null}
         <ConsentCheckbox
           checked={form.acceptedTerms}
           onChange={(value) => {

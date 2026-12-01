@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Link, useLocalSearchParams } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 
 import AuthShell, { AreaBadge } from "../../components/AuthShell";
 import Button from "../../components/Button";
@@ -19,13 +20,19 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function Login() {
   const { login, sessionNotice } = useAuth();
   // Set by the forgot-password screen after a successful reset.
-  const { reset, redirect } = useLocalSearchParams();
+  // `deleted`: set by the delete-account screen.
+  // `email`: filled in after a password reset.
+  const { reset, redirect, deleted, email: emailParam } = useLocalSearchParams();
   // Keeps "where to go after signing in" when switching to sign-up.
   const signupHref = redirect ? { pathname: "/signup", params: { redirect } } : "/signup";
 
   // "Keep me signed in" (ticked by default): the session survives closing the
   // app or browser. Unticked, it lasts until then (lib/storage.js).
-  const [form, setForm] = useState({ email: "", password: "", rememberMe: true });
+  const [form, setForm] = useState({
+    email: typeof emailParam === "string" ? emailParam.slice(0, LIMITS.email) : "",
+    password: "",
+    rememberMe: true,
+  });
   const [errors, setErrors] = useState({ email: "", password: "", google: "" });
   const [submitting, setSubmitting] = useState(false);
   const [policy, setPolicy] = useState(null);
@@ -79,32 +86,16 @@ export default function Login() {
         </Text>
       ) : null}
 
+      {deleted === "1" && !sessionNotice ? (
+        <Text accessibilityRole="alert" className="mb-6 rounded-lg bg-gray-100 p-3 text-sm text-gray-800">
+          Your account has been deleted. Thanks for using PixelPatch.
+        </Text>
+      ) : null}
+
       {reset === "1" && !sessionNotice ? (
         <Text accessibilityRole="alert" className="mb-6 rounded-lg bg-green-50 p-3 text-sm text-green-800">
           Your password has been reset. Sign in with your new password.
         </Text>
-      ) : null}
-
-      {isGoogleConfigured() ? (
-        <>
-          <GoogleSignInButton
-            remember={form.rememberMe}
-            onError={(message) => setErrors({ email: "", password: "", google: message })}
-          />
-          {errors.google ? (
-            <Text accessibilityRole="alert" className="mt-2 text-sm text-red-600">
-              {errors.google}
-            </Text>
-          ) : null}
-          {/* Google sign-in creates an account on first use, so it gets the
-              same agreement as the sign-up form. */}
-          <Text className="mt-2 text-center text-xs leading-5 text-gray-500">
-            By continuing with Google you agree to the{" "}
-            <PolicyButton onPress={() => setPolicy(TERMS)}>Terms of Service</PolicyButton> and{" "}
-            <PolicyButton onPress={() => setPolicy(PRIVACY)}>Privacy Policy</PolicyButton>.
-          </Text>
-          <GoogleDivider />
-        </>
       ) : null}
 
       <TextField
@@ -145,7 +136,7 @@ export default function Login() {
               form.rememberMe ? "border-primary bg-primary" : "border-gray-400 bg-white"
             }`}
           >
-            {form.rememberMe ? <Text className="text-xs font-bold text-white">✓</Text> : null}
+            {form.rememberMe ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}
           </View>
           <Text className="text-sm text-gray-700">Keep me signed in</Text>
         </Pressable>
@@ -161,6 +152,30 @@ export default function Login() {
       </View>
 
       <Button title="Sign in" onPress={onSubmit} loading={submitting} />
+
+      {/* Google goes below the email form on every sign-in and sign-up screen
+          (AGENTS.md section 6). */}
+      {isGoogleConfigured() ? (
+        <>
+          <GoogleDivider />
+          <GoogleSignInButton
+            remember={form.rememberMe}
+            onError={(message) => setErrors({ email: "", password: "", google: message })}
+          />
+          {errors.google ? (
+            <Text accessibilityRole="alert" className="mt-2 text-sm text-red-600">
+              {errors.google}
+            </Text>
+          ) : null}
+          {/* Google sign-in creates an account on first use, so it gets the
+              same agreement as the sign-up form. */}
+          <Text className="mt-2 text-center text-xs leading-5 text-gray-500">
+            By continuing with Google you agree to the{" "}
+            <PolicyButton onPress={() => setPolicy(TERMS)}>Terms of Service</PolicyButton> and{" "}
+            <PolicyButton onPress={() => setPolicy(PRIVACY)}>Privacy Policy</PolicyButton>.
+          </Text>
+        </>
+      ) : null}
 
       <View className="mt-8 flex-row flex-wrap justify-center">
         <Text className="text-sm text-gray-600">New to PixelPatch? </Text>

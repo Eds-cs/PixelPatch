@@ -227,7 +227,7 @@ export default function Addresses() {
                 </View>
                 <Text className="mt-0.5 text-sm text-gray-600">{formatAddress(item)}</Text>
                 {item.postal_code ? (
-                  <Text className="mt-0.5 text-xs text-gray-400">{item.postal_code}</Text>
+                  <Text className="mt-0.5 text-xs text-gray-500">{item.postal_code}</Text>
                 ) : null}
               </View>
               <Ionicons
