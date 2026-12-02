@@ -4,8 +4,9 @@
 //
 // Kept light to scroll: short copy, icon-led sections, alternating bands, and
 // on phones the service and shop lists swipe sideways instead of stacking.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LIMITS } from "../../lib/inputLimits";
+import { useDebouncedValue } from "../../lib/usePagedFetch";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -16,6 +17,7 @@ import { useAuth } from "../../lib/auth";
 import { useResponsive } from "../../lib/useResponsive";
 import { formatAddress } from "../../lib/format";
 import { COLORS } from "../../constants/theme";
+import { RepairStatusBadge, getRepairDisplayStatus } from "../../components/RepairSummary";
 
 const CATEGORY_ICONS = {
   SMARTPHONE: "phone-portrait-outline", LAPTOP: "laptop-outline", DESKTOP: "desktop-outline",
@@ -42,6 +44,57 @@ const COMMON_PROBLEMS = [
   { label: "Got wet", search: "water" },
   { label: "Slow laptop", search: "laptop" },
 ];
+
+// Everyday words people type, mapped to the words used in service names and
+// device categories, so "cracked" finds screen repairs and "cp" finds phones.
+const SEARCH_SYNONYMS = {
+  cracked: "screen", crack: "screen", broken: "screen", lcd: "screen", display: "screen", touch: "screen",
+  charge: "charging", charger: "charging", charges: "charging", port: "charging",
+  wet: "water", liquid: "water", drowned: "water",
+  drain: "battery", draining: "battery", drains: "battery", dies: "battery", lowbat: "battery",
+  phone: "smartphone", cellphone: "smartphone", cp: "smartphone", mobile: "smartphone", iphone: "smartphone", android: "smartphone",
+  pc: "desktop", computer: "desktop", cpu: "desktop",
+  ipad: "tablet", tab: "tablet", notebook: "laptop", macbook: "laptop",
+  slow: "cleaning", overheating: "cleaning", hot: "cleaning", dusty: "cleaning",
+};
+const STOP_WORDS = new Set(["my", "the", "a", "an", "is", "it", "won't", "wont", "not", "and", "of", "to", "for", "fix", "repair", "need"]);
+
+/** The search split into terms, each with the words that count as a match. */
+function searchTerms(text) {
+  return String(text ?? "")
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word) => word.replace(/[^\p{L}\p{N}]/gu, ""))
+    .filter((word) => word && !STOP_WORDS.has(word))
+    .map((word) => [word, SEARCH_SYNONYMS[word]].filter(Boolean));
+}
+
+/** True when every term (or one of its synonyms) appears in the text. */
+function matchesTerms(haystack, terms) {
+  const text = haystack.toLowerCase();
+  return terms.every((options) => options.some((word) => text.includes(word)));
+}
+
+// Bolds the first matched word in a suggestion.
+function Highlight({ text, terms, className }) {
+  const value = String(text ?? "");
+  const lower = value.toLowerCase();
+  let hit = null;
+  for (const options of terms) {
+    for (const word of options) {
+      const at = lower.indexOf(word);
+      if (at >= 0 && (!hit || at < hit.at)) hit = { at, length: word.length };
+    }
+  }
+  if (!hit) return <Text numberOfLines={1} className={className}>{value}</Text>;
+  return (
+    <Text numberOfLines={1} className={className}>
+      {value.slice(0, hit.at)}
+      <Text className="font-extrabold text-primary">{value.slice(hit.at, hit.at + hit.length)}</Text>
+      {value.slice(hit.at + hit.length)}
+    </Text>
+  );
+}
 
 const TRUST_POINTS = [
   { icon: "shield-checkmark-outline", title: "Verified shops", note: "Every shop is checked by PixelPatch." },
@@ -73,12 +126,119 @@ const EXAMPLE_CHAT = [
   { from: "ai", text: "Then the charging port is likely damaged. That's a job for a technician. Here's a shop that can take a look:" },
 ];
 
-const CLIENT_SHORTCUTS = [
-  { label: "My repairs", icon: "construct-outline", href: "/repairs" },
-  { label: "Messages", icon: "chatbubbles-outline", href: "/chat" },
+// The signed-in dashboard's quick actions.
+const QUICK_ACTIONS = [
+  { label: "Book a repair", icon: "construct-outline", href: "/services" },
+  { label: "Ask AI", icon: "sparkles-outline", href: "/assistant" },
   { label: "My devices", icon: "phone-portrait-outline", href: "/devices" },
-  { label: "Addresses", icon: "location-outline", href: "/addresses" },
+  { label: "Messages", icon: "chatbubbles-outline", href: "/chat" },
 ];
+
+// What an active repair is waiting on, by display status
+// (getRepairDisplayStatus). Unlisted statuses fall back to a generic line.
+const ACTIVE_REPAIR_NOTES = {
+  pending: "Waiting for the shop to respond",
+  review: "The shop is checking your device",
+  in_progress: "Your repair is in progress",
+};
+const CLOSED_STATUSES = ["completed", "rejected", "cancelled"];
+
+const greeting = () => {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+};
+const repairDevice = (repair) =>
+  [repair.device_brand, repair.device_model].filter(Boolean).join(" ") || repair.device_name || "Your device";
+const repairTime = (repair) => new Date(String(repair.updated_at || repair.created_at || "").replace(" ", "T")).getTime() || 0;
+
+// Signed-in dashboard: a greeting, the repair that needs attention, and the
+// four things people do most. Visitors don't see it.
+function Dashboard({ user, repairs, router, isMobile, container }) {
+  const active = (repairs.data ?? [])
+    .filter((repair) => !CLOSED_STATUSES.includes(getRepairDisplayStatus(repair.status, repair.decision, repair.client_approved)))
+    .sort((a, b) => repairTime(b) - repairTime(a));
+  const current = active[0];
+  const key = current ? getRepairDisplayStatus(current.status, current.decision, current.client_approved) : null;
+
+  return (
+    <View className="border-b border-gray-200 bg-white">
+      <View style={[container, { paddingVertical: isMobile ? 20 : 28 }]}>
+        <Text accessibilityRole="header" className="text-2xl font-bold text-gray-900">
+          {greeting()}{user?.first_name ? `, ${user.first_name}` : ""}
+        </Text>
+
+        <View className={`mt-4 ${isMobile ? "gap-3" : "flex-row gap-4"}`}>
+          {/* The repair that needs attention */}
+          <View style={isMobile ? undefined : { flex: 1.3, minWidth: 0 }}>
+            {repairs.loading ? (
+              <View className="h-full min-h-24 flex-row items-center gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-4">
+                <ActivityIndicator color={COLORS.primary} />
+                <Text className="text-sm text-gray-500">Loading your repairs…</Text>
+              </View>
+            ) : current ? (
+              <Pressable
+                onPress={() => router.push(`/repair/${current.id}`)}
+                accessibilityRole="link"
+                accessibilityLabel={`Repair #${current.id}, ${repairDevice(current)}. ${ACTIVE_REPAIR_NOTES[key] || "Open the repair"}`}
+                className="h-full rounded-2xl border border-teal-200 bg-teal-50 p-4 active:bg-teal-100"
+              >
+                <View className="flex-row items-center justify-between gap-2">
+                  <Text className="text-xs font-semibold uppercase text-teal-800">
+                    {active.length > 1 ? `${active.length} active repairs · latest` : "Active repair"}
+                  </Text>
+                  <RepairStatusBadge status={current.status} decision={current.decision} clientApproved={current.client_approved} />
+                </View>
+                <Text numberOfLines={1} className="mt-2 text-lg font-bold text-gray-900">{repairDevice(current)}</Text>
+                <Text numberOfLines={1} className="text-sm text-gray-600">
+                  #{current.id}{current.shop_name ? ` · ${current.shop_name}` : ""}
+                </Text>
+                <View className="mt-2 flex-row items-center gap-1">
+                  <Text className="flex-1 text-sm font-semibold text-primary">{ACTIVE_REPAIR_NOTES[key] || "Open to see what's next"}</Text>
+                  <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+                </View>
+              </Pressable>
+            ) : (
+              <View className="h-full flex-row items-center gap-3 rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-4">
+                <View className="h-11 w-11 items-center justify-center rounded-xl bg-white">
+                  <Ionicons name="checkmark-done-outline" size={22} color={COLORS.primary} />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-base font-bold text-gray-900">No repairs in progress</Text>
+                  <Text className="text-sm text-gray-600">Search below or pick a device to get started.</Text>
+                </View>
+              </View>
+            )}
+          </View>
+
+          {/* Quick actions */}
+          <View style={isMobile ? undefined : { flex: 1, minWidth: 0 }} className="flex-row flex-wrap justify-between gap-y-3">
+            {QUICK_ACTIONS.map((item) => (
+              <Pressable
+                key={item.href}
+                onPress={() => router.push(item.href)}
+                accessibilityRole="link"
+                style={{ width: "48.5%" }}
+                className="min-h-14 flex-row items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-3 active:bg-teal-50"
+              >
+                <View className="h-9 w-9 items-center justify-center rounded-lg bg-teal-50">
+                  <Ionicons name={item.icon} size={18} color={COLORS.primary} />
+                </View>
+                <Text numberOfLines={1} className="flex-1 text-sm font-semibold text-gray-800">{item.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        {repairs.data?.length ? (
+          <Pressable onPress={() => router.push("/repairs")} accessibilityRole="link" className="mt-3 min-h-11 flex-row items-center gap-1 self-start">
+            <Text className="text-sm font-semibold text-primary">See all my repairs</Text>
+            <Ionicons name="arrow-forward-outline" size={16} color={COLORS.primary} />
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
 
 function Stars({ value, light = false }) {
   const rating = Number(value);
@@ -91,10 +251,37 @@ function Stars({ value, light = false }) {
   );
 }
 
-function SectionTitle({ title, action, onPress }) {
+// `step` numbers the browse sections (1 device, 2 repairs, 3 shops) so the
+// page reads one thing after another.
+function SectionTitle({ title, action, onPress, step, compact = false }) {
   return (
     <View className="mb-4 flex-row items-center justify-between gap-3">
-      <Text accessibilityRole="header" className="flex-1 text-xl font-bold text-gray-900">{title}</Text>
+      {step ? (
+        <View className="h-9 w-9 items-center justify-center rounded-full bg-primary">
+          <Text className="text-base font-bold text-white">{step}</Text>
+        </View>
+      ) : null}
+      {/* Same size as the step 2 heading: every step is one level. */}
+      <Text accessibilityRole="header" className={`flex-1 font-extrabold text-gray-900 ${compact ? "text-2xl" : "text-3xl"}`}>{title}</Text>
+      {onPress ? (
+        <Pressable onPress={onPress} accessibilityRole="link" className="min-h-11 flex-row items-center gap-1 pl-2">
+          <Text className="text-sm font-semibold text-primary">{action}</Text>
+          <Ionicons name="arrow-forward-outline" size={16} color={COLORS.primary} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+// A smaller heading inside a section (e.g. "Popular repairs" under
+// "Find a repair and a shop").
+function SubsectionTitle({ icon, title, action, onPress }) {
+  return (
+    <View className="mb-3 flex-row items-center justify-between gap-3">
+      <View className="flex-1 flex-row items-center gap-2">
+        <Ionicons name={icon} size={18} color={COLORS.primary} />
+        <Text accessibilityRole="header" className="flex-1 text-lg font-semibold text-gray-800">{title}</Text>
+      </View>
       {onPress ? (
         <Pressable onPress={onPress} accessibilityRole="link" className="min-h-11 flex-row items-center gap-1 pl-2">
           <Text className="text-sm font-semibold text-primary">{action}</Text>
@@ -166,26 +353,37 @@ export default function Home() {
   const [showAllShops, setShowAllShops] = useState(false);
   const shops = useFetch("/public/shops", (d) => d.shops ?? []);
   const services = useFetch("/public/services", (d) => d.services ?? []);
+  // Dashboard data: only signed-in clients (and shop owners as customers).
+  const repairs = useFetch(isClient ? "/client/repairs" : null, (d) => d.repairs ?? []);
   const refreshing = shops.refreshing || services.refreshing;
-  const refreshAll = () => { shops.refresh(); services.refresh(); };
+  const refreshAll = () => { shops.refresh(); services.refresh(); if (isClient) repairs.refresh(); };
 
   const serviceList = services.data ?? [];
   const shopList = shops.data ?? [];
   const categories = [...new Set(serviceList.map((item) => item.category).filter(Boolean))].sort();
-  const needle = query.trim().toLowerCase();
+  // Results follow the typing after a short pause, so the suggestions show
+  // "Searching…" while you type instead of flickering on every key.
+  const settledQuery = useDebouncedValue(query, 250);
+  const typing = query.trim() !== settledQuery.trim();
+  const needle = settledQuery.trim().toLowerCase();
+  const terms = searchTerms(needle);
   const filteredServices = serviceList.filter((item) =>
     (!category || item.category === category) &&
-    (!needle || [item.name, categoryName(item.category)].join(" ").toLowerCase().includes(needle))
+    (!terms.length || matchesTerms([item.name, categoryName(item.category), item.category].join(" "), terms))
   );
   const filteredShops = shopList.filter((shop) =>
-    !needle || [shop.name, formatAddress(shop)].join(" ").toLowerCase().includes(needle)
+    !terms.length || matchesTerms([shop.name, shop.barangay, formatAddress(shop)].join(" "), terms)
   );
+  // Where "See all results" scrolls to (the step 2 container).
+  const scrollRef = useRef(null);
+  const layoutY = useRef({ content: 0, results: 0 });
+  const showAllResults = () =>
+    scrollRef.current?.scrollTo({ y: Math.max(0, layoutY.current.content + layoutY.current.results - 16), animated: true });
   const searching = Boolean(needle || category);
   const columns = isDesktop ? 3 : 2;
   const shopLimit = isDesktop ? 3 : 4;
   const shownShops = showAllShops || isMobile ? filteredShops : filteredShops.slice(0, shopLimit);
   const container = { width: "100%", maxWidth: 1200, alignSelf: "center", paddingHorizontal: horizontalPadding };
-  const topService = serviceList[0];
   const topShop = shopList[0];
   const resetSearch = () => { setQuery(""); setCategory(""); };
   // The assistant needs an account (each reply costs money); visitors sign in
@@ -237,39 +435,40 @@ export default function Home() {
 
   return (
     <ScrollView
+      ref={scrollRef}
       className="flex-1 bg-gray-50"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={COLORS.primary} />}
     >
-      {/* Hero */}
-      <View className="bg-teal-950">
-        <View style={[container, { paddingTop: isMobile ? 32 : 56, paddingBottom: isMobile ? 32 : 64 }]} className={isDesktop ? "flex-row items-center gap-12" : ""}>
-          <View style={isDesktop ? { flex: 1.25, minWidth: 0 } : undefined}>
-            {/* No label pill above the heading (AGENTS.md section 6 / design
-                rules): the paragraph below already says Zamboanga City. */}
-            {isClient && user?.first_name ? (
-              <Text className="mb-2 text-base font-medium text-teal-200">Welcome back, {user.first_name}</Text>
-            ) : null}
-            <Text accessibilityRole="header" className={`font-extrabold leading-tight text-white ${isMobile ? "text-4xl" : "text-5xl"}`}>
-              Device repair, <Text className="text-amber-400">made simple.</Text>
-            </Text>
-            <Text className="mt-4 max-w-xl text-base leading-7 text-teal-100">
-              Find verified repair shops in Zamboanga City, compare services and prices, and book when
-              you&apos;re ready.
+      {/* Signed-in dashboard */}
+      {isClient ? <Dashboard user={user} repairs={repairs} router={router} isMobile={isMobile} container={container} /> : null}
+
+      {/* Hero: one centered search. Raised above the sections below so the
+          floating suggestions can overlap them. */}
+      <View className="bg-teal-950" style={{ zIndex: 20 }}>
+        <View style={[container, { paddingTop: isMobile ? 32 : 56, paddingBottom: isMobile ? 32 : 56, zIndex: 20 }]}>
+          <View style={{ width: "100%", maxWidth: 720, alignSelf: "center", zIndex: 20 }} className="items-center">
+            {/* Just the heading and the search: no label pill or subtitle,
+                to keep the top of the page simple. */}
+            <Text accessibilityRole="header" className={`text-center font-extrabold leading-tight text-white ${isMobile ? "text-3xl" : "text-5xl"}`}>
+              {isClient ? "What needs fixing?" : <>Device repair, <Text className="text-amber-400">made simple.</Text></>}
             </Text>
 
-            <View className="mt-7 flex-row items-center rounded-2xl bg-white pl-4">
+            {/* The search box; its suggestions float just below it. */}
+            <View className="mt-7 w-full" style={{ zIndex: 30 }}>
+            <View className="w-full flex-row items-center rounded-2xl bg-white pl-4">
               <Ionicons name="search-outline" size={20} color={COLORS.textMuted} />
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="What needs fixing?" maxLength={LIMITS.search}
+                placeholder="Search a repair, device or shop" maxLength={LIMITS.search}
                 placeholderTextColor="#8A9B98"
                 accessibilityLabel="Search repairs, devices and shops"
                 autoCapitalize="none"
                 autoCorrect={false}
                 returnKeyType="search"
+                onSubmitEditing={() => { if (query.trim()) showAllResults(); }}
                 className="h-14 flex-1 px-3 text-base text-gray-900"
               />
               {query ? (
@@ -279,7 +478,108 @@ export default function Home() {
               ) : null}
             </View>
 
-            <View className="mt-4 flex-row flex-wrap gap-2">
+            {/* Live suggestions while typing: float over the page instead of
+                pushing it down. */}
+            {query.trim() ? (
+              <View
+                accessibilityLiveRegion="polite"
+                className="overflow-hidden rounded-2xl bg-white"
+                style={{
+                  position: "absolute",
+                  top: 64,
+                  left: 0,
+                  right: 0,
+                  zIndex: 40,
+                  shadowColor: "#000",
+                  shadowOpacity: 0.25,
+                  shadowRadius: 20,
+                  shadowOffset: { width: 0, height: 10 },
+                  elevation: 12,
+                }}
+              >
+                {typing || services.loading || shops.loading ? (
+                  <View className="flex-row items-center gap-3 px-4 py-4">
+                    <ActivityIndicator size="small" color={COLORS.primary} />
+                    <Text className="text-sm text-gray-500">Searching for “{query.trim()}”…</Text>
+                  </View>
+                ) : !terms.length ? (
+                  <Text className="px-4 py-4 text-sm text-gray-500">Keep typing: describe the device or the problem.</Text>
+                ) : filteredServices.length || filteredShops.length ? (
+                  <View>
+                    {filteredServices.length ? (
+                      <View className="pt-2">
+                        <Text className="px-4 pb-1 pt-2 text-xs font-semibold uppercase text-gray-400">Repairs</Text>
+                        {filteredServices.slice(0, 4).map((service) => (
+                          <Pressable
+                            key={service.service_key}
+                            onPress={() => router.push(`/service/${encodeURIComponent(service.service_key)}`)}
+                            accessibilityRole="link"
+                            accessibilityLabel={`${service.name}, from ${priceText(service)}`}
+                            className="min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:bg-teal-50"
+                          >
+                            <View className="h-9 w-9 items-center justify-center rounded-lg bg-teal-50">
+                              <Ionicons name={CATEGORY_ICONS[service.category] || "build-outline"} size={18} color={COLORS.primary} />
+                            </View>
+                            <View className="flex-1">
+                              <Highlight text={service.name} terms={terms} className="text-sm font-semibold text-gray-900" />
+                              <Text numberOfLines={1} className="text-xs text-gray-500">
+                                {categoryName(service.category)} · {service.shop_count} shop{Number(service.shop_count) === 1 ? "" : "s"}
+                              </Text>
+                            </View>
+                            <Text className="text-sm font-bold text-price">{priceText(service)}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    ) : null}
+                    {filteredShops.length ? (
+                      <View className={filteredServices.length ? "border-t border-gray-100 pt-2" : "pt-2"}>
+                        <Text className="px-4 pb-1 pt-2 text-xs font-semibold uppercase text-gray-400">Shops</Text>
+                        {filteredShops.slice(0, 3).map((shop) => (
+                          <Pressable
+                            key={shop.id}
+                            onPress={() => router.push(`/shop/${shop.id}`)}
+                            accessibilityRole="link"
+                            accessibilityLabel={`Repair shop ${shop.name}`}
+                            className="min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:bg-teal-50"
+                          >
+                            <View className="h-9 w-9 items-center justify-center rounded-full bg-amber-100">
+                              <Text className="font-bold text-amber-900">{String(shop.name || "?").trim().charAt(0).toUpperCase()}</Text>
+                            </View>
+                            <View className="flex-1">
+                              <Highlight text={shop.name} terms={terms} className="text-sm font-semibold text-gray-900" />
+                              <Text numberOfLines={1} className="text-xs text-gray-500">{shop.barangay || "Zamboanga City"}</Text>
+                            </View>
+                            <Stars value={shop.rating_average} />
+                          </Pressable>
+                        ))}
+                      </View>
+                    ) : null}
+                    <Pressable onPress={showAllResults} accessibilityRole="button" className="mt-2 min-h-12 flex-row items-center justify-center gap-1 border-t border-gray-100 px-4 py-3 active:bg-gray-50">
+                      <Text className="text-sm font-semibold text-primary">
+                        {filteredServices.length + filteredShops.length === 1
+                          ? "See it below"
+                          : `See all ${filteredServices.length + filteredShops.length} results`}
+                      </Text>
+                      <Ionicons name="arrow-down-outline" size={16} color={COLORS.primary} />
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View className="px-4 py-4">
+                    <Text className="text-sm text-gray-700">No repairs or shops match “{query.trim()}”.</Text>
+                    <Pressable onPress={() => openAssistant(query.trim())} accessibilityRole="link" className="mt-2 min-h-11 flex-row items-center gap-2 self-start">
+                      <Ionicons name="sparkles" size={16} color={COLORS.primary} />
+                      <Text className="text-sm font-semibold text-primary">Describe it to the AI assistant instead</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+            ) : null}
+
+            </View>
+
+            {/* Problem chips (the floating suggestions cover them while open,
+                so nothing below moves). */}
+            <View className="mt-4 flex-row flex-wrap justify-center gap-2">
               {COMMON_PROBLEMS.map((problem) => {
                 const active = needle === problem.search;
                 return (
@@ -290,43 +590,11 @@ export default function Home() {
               })}
             </View>
 
-            <Pressable onPress={() => openAssistant()} accessibilityRole="link" className="mt-6 flex-row items-center gap-2 self-start">
+            <Pressable onPress={() => openAssistant()} accessibilityRole="link" className="mt-6 flex-row items-center justify-center gap-2">
               <Ionicons name="sparkles" size={16} color="#FBBF24" />
-              <Text className="text-sm text-teal-100">Not sure what&apos;s wrong? <Text className="font-semibold text-amber-300 underline">Ask our AI assistant</Text></Text>
+              <Text className="text-center text-sm text-teal-100">Not sure what&apos;s wrong? <Text className="font-semibold text-amber-300 underline">Ask our AI assistant</Text></Text>
             </Pressable>
           </View>
-
-          {/* A glimpse of real listings (desktop only) */}
-          {isDesktop && topService && topShop ? (
-            <View style={{ flex: 1, minWidth: 0 }} className="gap-4">
-              <View className="rounded-2xl bg-white p-5" style={{ shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } }}>
-                {/* No label pill: the list is ordered by shop rating, not by
-                    bookings, so it states only facts. */}
-                <View className="flex-row items-center gap-3">
-                  <View className="h-11 w-11 items-center justify-center rounded-xl bg-teal-50"><Ionicons name={CATEGORY_ICONS[topService.category] || "build-outline"} size={22} color={COLORS.primary} /></View>
-                  <View className="flex-1">
-                    <Text className="text-base font-bold text-gray-900">{topService.name}</Text>
-                    <Text className="text-xs text-gray-500">
-                      {categoryName(topService.category)}
-                      {Number(topService.shop_count) ? ` · ${topService.shop_count} shop${Number(topService.shop_count) === 1 ? "" : "s"}` : ""}
-                    </Text>
-                  </View>
-                  <Text className="text-lg font-bold text-price">{priceText(topService)}</Text>
-                </View>
-              </View>
-              <View className="ml-10 rounded-2xl border border-white/10 bg-teal-900 p-5">
-                <View className="flex-row items-center gap-3">
-                  <View className="h-11 w-11 items-center justify-center rounded-full bg-amber-400"><Text className="text-lg font-bold text-amber-950">{String(topShop.name).charAt(0)}</Text></View>
-                  <View className="flex-1"><Text className="text-base font-bold text-white">{topShop.name}</Text><Stars value={topShop.rating_average} light /></View>
-                  {/* Every listed shop is verified by PixelPatch (is_verified = 1). */}
-                  <View className="flex-row items-center gap-1">
-                    <Ionicons name="checkmark-circle" size={18} color="#4ade80" />
-                    <Text className="text-xs font-semibold text-teal-100">Verified</Text>
-                  </View>
-                </View>
-              </View>
-            </View>
-          ) : null}
         </View>
       </View>
 
@@ -345,8 +613,72 @@ export default function Home() {
         </View>
       </View>
 
+      <View style={[container, { paddingTop: 40 }]} onLayout={(e) => { layoutY.current.content = e.nativeEvent.layout.y; }}>
+        {/* Browse by device */}
+        {categories.length ? (
+          <View className="mb-10">
+            <SectionTitle step={1} title="Pick your device" compact={isMobile} />
+            <View className="flex-row flex-wrap gap-3">
+              {categories.map((value) => {
+                const active = category === value;
+                const count = serviceList.filter((item) => item.category === value).length;
+                return (
+                  <Pressable key={value} onPress={() => setCategory(active ? "" : value)} accessibilityRole="button" accessibilityLabel={`${categoryName(value)}, ${count} services`} accessibilityState={{ selected: active }} style={{ width: isMobile ? "31%" : 150 }} className={`items-center rounded-2xl border px-3 py-5 ${active ? "border-primary bg-primary" : "border-gray-200 bg-white active:bg-teal-50"}`}>
+                    <Ionicons name={CATEGORY_ICONS[value] || "build-outline"} size={30} color={active ? "#ffffff" : COLORS.primary} />
+                    <Text className={`mt-2 text-sm font-bold ${active ? "text-white" : "text-gray-900"}`}>{categoryName(value)}</Text>
+                    <Text className={`text-xs ${active ? "text-primary-soft" : "text-gray-500"}`}>{count} service{count === 1 ? "" : "s"}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
+        {/* Step 2: repairs and shops together in one container, with one
+            main heading and the two lists as smaller sub-sections. */}
+        <View onLayout={(e) => { layoutY.current.results = e.nativeEvent.layout.y; }} className={`mb-12 rounded-3xl border border-gray-200 bg-white ${isMobile ? "p-4" : "p-8"}`}>
+          <View className="mb-6 flex-row items-start gap-3">
+            <View className="mt-0.5 h-9 w-9 items-center justify-center rounded-full bg-primary">
+              <Text className="text-base font-bold text-white">2</Text>
+            </View>
+            <View className="flex-1">
+              <Text accessibilityRole="header" className={`font-extrabold text-gray-900 ${isMobile ? "text-2xl" : "text-3xl"}`}>
+                Find a repair and a shop
+              </Text>
+              <Text className="mt-1 text-sm text-gray-500">Compare prices first, then pick a shop you trust.</Text>
+            </View>
+          </View>
+
+          <SubsectionTitle
+            icon="pricetags-outline"
+            title={searching ? `${filteredServices.length} repair${filteredServices.length === 1 ? "" : "s"} found` : "Popular repairs"}
+            action={searching ? "Clear" : "See all"}
+            onPress={searching ? resetSearch : () => router.push("/services")}
+          />
+          {services.loading || services.error || !filteredServices.length ? (
+            <ListingState loading={services.loading} error={services.error} onRetry={services.refresh} emptyText={serviceList.length ? "No services match. Try another word." : "No services listed yet."} />
+          ) : (
+            <CardRow items={filteredServices.slice(0, 6)} renderCard={serviceCard} keyOf={(s) => s.service_key} isMobile={isMobile} columns={columns} />
+          )}
+
+          <View className="my-7 h-px bg-gray-200" />
+
+          <SubsectionTitle
+            icon="storefront-outline"
+            title={needle ? `${filteredShops.length} shop${filteredShops.length === 1 ? "" : "s"} found` : "Top-rated shops"}
+            action={showAllShops ? "Show fewer" : "See all"}
+            onPress={!isMobile && filteredShops.length > shopLimit ? () => setShowAllShops((v) => !v) : undefined}
+          />
+          {shops.loading || shops.error || !filteredShops.length ? (
+            <ListingState loading={shops.loading} error={shops.error} onRetry={shops.refresh} emptyText={shopList.length ? "No shops match. Try a shop name or barangay." : "No verified shops yet."} />
+          ) : (
+            <CardRow items={shownShops} renderCard={shopCard} keyOf={(s) => s.id} isMobile={isMobile} columns={columns} />
+          )}
+        </View>
+      </View>
+
       {/* AI assistant showcase */}
-      <View style={[container, { paddingTop: 32 }]}>
+      <View style={[container, { paddingBottom: 40 }]}>
         <View className={`overflow-hidden rounded-3xl border border-gray-200 bg-white ${isDesktop ? "flex-row" : ""}`}>
           <View style={isDesktop ? { flex: 1.1, minWidth: 0 } : undefined} className={isMobile ? "p-6" : "p-10"}>
             <Text accessibilityRole="header" className={`font-extrabold leading-tight text-gray-900 ${isMobile ? "text-2xl" : "text-3xl"}`}>
@@ -423,68 +755,6 @@ export default function Home() {
         </View>
       </View>
 
-      <View style={[container, { paddingTop: 40 }]}>
-        {/* Signed-in client shortcuts */}
-        {isClient ? (
-          <View className="mb-10 flex-row flex-wrap gap-3">
-            {CLIENT_SHORTCUTS.map((item) => (
-              <Pressable key={item.href} onPress={() => router.push(item.href)} accessibilityRole="link" className="flex-row items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2.5 active:bg-teal-50">
-                <Ionicons name={item.icon} size={18} color={COLORS.primary} />
-                <Text className="text-sm font-semibold text-gray-800">{item.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-
-        {/* Browse by device */}
-        {categories.length ? (
-          <View className="mb-10">
-            <SectionTitle title="Browse by device" />
-            <View className="flex-row flex-wrap gap-3">
-              {categories.map((value) => {
-                const active = category === value;
-                const count = serviceList.filter((item) => item.category === value).length;
-                return (
-                  <Pressable key={value} onPress={() => setCategory(active ? "" : value)} accessibilityRole="button" accessibilityLabel={`${categoryName(value)}, ${count} services`} accessibilityState={{ selected: active }} style={{ width: isMobile ? "31%" : 150 }} className={`items-center rounded-2xl border px-3 py-5 ${active ? "border-primary bg-primary" : "border-gray-200 bg-white active:bg-teal-50"}`}>
-                    <Ionicons name={CATEGORY_ICONS[value] || "build-outline"} size={30} color={active ? "#ffffff" : COLORS.primary} />
-                    <Text className={`mt-2 text-sm font-bold ${active ? "text-white" : "text-gray-900"}`}>{categoryName(value)}</Text>
-                    <Text className={`text-xs ${active ? "text-primary-soft" : "text-gray-500"}`}>{count} service{count === 1 ? "" : "s"}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ) : null}
-
-        {/* Services */}
-        <View className="mb-10">
-          <SectionTitle
-            title={searching ? `${filteredServices.length} service${filteredServices.length === 1 ? "" : "s"} found` : "Popular repairs"}
-            action={searching ? "Clear" : "See all"}
-            onPress={searching ? resetSearch : () => router.push("/services")}
-          />
-          {services.loading || services.error || !filteredServices.length ? (
-            <ListingState loading={services.loading} error={services.error} onRetry={services.refresh} emptyText={serviceList.length ? "No services match. Try another word." : "No services listed yet."} />
-          ) : (
-            <CardRow items={filteredServices.slice(0, 6)} renderCard={serviceCard} keyOf={(s) => s.service_key} isMobile={isMobile} columns={columns} />
-          )}
-        </View>
-
-        {/* Shops */}
-        <View className="mb-12">
-          <SectionTitle
-            title={needle ? `${filteredShops.length} shop${filteredShops.length === 1 ? "" : "s"} found` : "Top-rated shops"}
-            action={showAllShops ? "Show fewer" : "See all"}
-            onPress={!isMobile && filteredShops.length > shopLimit ? () => setShowAllShops((v) => !v) : undefined}
-          />
-          {shops.loading || shops.error || !filteredShops.length ? (
-            <ListingState loading={shops.loading} error={shops.error} onRetry={shops.refresh} emptyText={shopList.length ? "No shops match. Try a shop name or barangay." : "No verified shops yet."} />
-          ) : (
-            <CardRow items={shownShops} renderCard={shopCard} keyOf={(s) => s.id} isMobile={isMobile} columns={columns} />
-          )}
-        </View>
-      </View>
-
       {/* How it works */}
       <View className="bg-amber-50">
         <View style={[container, { paddingVertical: 40 }]}>
@@ -508,18 +778,6 @@ export default function Home() {
       </View>
 
       <View style={[container, { paddingTop: 40 }]}>
-        {/* Partner invitation */}
-        {!isBusiness && !isAdmin ? (
-          <Pressable onPress={() => router.push("/become-partner")} accessibilityRole="link" className="mb-10 flex-row items-center gap-4 rounded-2xl bg-white p-5 active:bg-teal-50">
-            <View className="h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft"><Ionicons name="storefront" size={24} color={COLORS.primary} /></View>
-            <View className="flex-1">
-              <Text className="text-base font-bold text-gray-900">Own a repair shop?</Text>
-              <Text className="mt-0.5 text-sm text-gray-600">Join PixelPatch and reach more customers in Zamboanga City.</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={COLORS.textMuted} />
-          </Pressable>
-        ) : null}
-
         {/* Visitor call to action */}
         {!isLoggedIn ? (
           <View className={`mb-10 overflow-hidden rounded-3xl bg-amber-400 ${isMobile ? "p-6" : "flex-row items-center justify-between gap-6 p-10"}`}>
@@ -542,7 +800,7 @@ export default function Home() {
         <View className="mb-6 flex-row flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-6">
           <Text className="text-sm text-gray-500">© {new Date().getFullYear()} PixelPatch · Zamboanga City</Text>
           <View className="flex-row gap-5">
-            {[["About", "/about"], ["Help", "/help"], ["Services", "/services"]].map(([label, href]) => (
+            {[["About", "/about"], ["Help", "/help"], ["Services", "/services"], ...(!isBusiness && !isAdmin ? [["For repair shops", "/become-partner"]] : [])].map(([label, href]) => (
               <Pressable key={href} onPress={() => router.push(href)} accessibilityRole="link" className="min-h-11 justify-center">
                 <Text className="text-sm font-medium text-gray-600">{label}</Text>
               </Pressable>
