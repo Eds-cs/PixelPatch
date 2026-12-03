@@ -1,6 +1,7 @@
 // app/about.jsx — description text is the app's own from app.json / the PWA manifest.
 import { ScrollView, Text, View } from "react-native";
 import { Stack } from "expo-router";
+import BackButton from "../components/BackButton";
 import Constants from "expo-constants";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -22,7 +23,8 @@ export default function About() {
       className="flex-1 bg-gray-50"
       contentContainerStyle={{ padding: 16, maxWidth: 720, width: "100%", alignSelf: "center" }}
     >
-      <Stack.Screen options={{ title: "About", headerShown: true }} />
+      <Stack.Screen options={{ title: "About" }} />
+      <BackButton fallback="/" />
 
       <View className="mb-6 items-center rounded-xl border border-gray-200 bg-white p-6">
         <View className="mb-3 h-16 w-16 items-center justify-center rounded-2xl bg-primary">

@@ -16,6 +16,7 @@ import {
   View,
 } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import BackButton from "../../components/BackButton";
 import { Ionicons } from "@expo/vector-icons";
 
 import Button from "../../components/Button";
@@ -152,12 +153,14 @@ export default function WarrantyClaim() {
 
   if (repairData.error || !repair || !warranty || !eligibility?.allowed) {
     return (
-      <View className="flex-1 items-center justify-center bg-gray-50 p-6">
-        <Stack.Screen options={{ title: "Warranty service", headerShown: true }} />
-        <Text className="mb-4 text-center text-sm text-gray-600">
-          {repairData.error || eligibility?.reason || "This repair has no active warranty."}
-        </Text>
-        <Button title="Back to the repair" variant="outline" onPress={() => router.replace(`/repair/${id}`)} />
+      <View className="flex-1 bg-gray-50 p-4">
+        <Stack.Screen options={{ title: "Warranty service" }} />
+        <BackButton fallback={`/repair/${id}`} />
+        <View className="flex-1 items-center justify-center p-2">
+          <Text className="mb-4 text-center text-sm text-gray-600">
+            {repairData.error || eligibility?.reason || "This repair has no active warranty."}
+          </Text>
+        </View>
       </View>
     );
   }
@@ -168,7 +171,9 @@ export default function WarrantyClaim() {
         contentContainerStyle={{ padding: 16, maxWidth: 720, width: "100%", alignSelf: "center" }}
         keyboardShouldPersistTaps="handled"
       >
-        <Stack.Screen options={{ title: "Warranty service", headerShown: true }} />
+        <Stack.Screen options={{ title: "Warranty service" }} />
+        <BackButton fallback={`/repair/${id}`} />
+        <Text accessibilityRole="header" className="mb-5 text-2xl font-bold text-gray-900">Ask for warranty service</Text>
 
         <View className="mb-4 rounded-xl border border-teal-100 bg-teal-50 p-4">
           <Text className="text-base font-bold text-teal-900">{`Repair #${repair.id} at ${repair.shop_name}`}</Text>

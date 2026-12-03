@@ -1,6 +1,7 @@
 import db from "../config/db.js";
 import { withTransaction } from "../utils/transaction.js";
 import { LEGACY_MARKER, parseRecommendation, savedRecommendationCards } from "./aiController.js";
+import { AUTO_TITLE_SQL, DEFAULT_TITLE, isAutoTitle, titleFromMessage } from "../utils/ai/chatTitle.js";
 
 /* ============================================
    PROMISE WRAPPER (CRITICAL)
@@ -12,6 +13,47 @@ const query = (sql, params = []) =>
       else resolve(results);
     });
   });
+
+/* ============================================
+   Chats still called "New chat", or by the old global number ("Chat #41",
+   used before 2026-12-03), are named from the user's first message that
+   says what's wrong (utils/ai/chatTitle.js). Saved, so it happens once; a
+   title the user chose is never touched. Changes `rows` in place.
+============================================ */
+async function nameUntitledChats(rows, userId) {
+  const untitled = rows.filter((row) => isAutoTitle(row.title));
+  if (!untitled.length) return;
+
+  const messages = await query(
+    `SELECT m.conversation_id, m.message_text
+       FROM ai_messages m
+       JOIN ai_conversations c ON c.id = m.conversation_id
+      WHERE c.user_id = ? AND m.sender = 'user' AND m.conversation_id IN (?)
+      ORDER BY m.id ASC`,
+    [userId, untitled.map((row) => row.id)]
+  );
+
+  for (const row of untitled) {
+    let title = null;
+    for (const message of messages) {
+      if (message.conversation_id !== row.id) continue;
+      title = titleFromMessage(message.message_text);
+      if (title) break;
+    }
+    const next = title ?? DEFAULT_TITLE;
+    if (next === row.title) continue;
+    row.title = next;
+    try {
+      await query(
+        `UPDATE ai_conversations SET title = ? WHERE id = ? AND user_id = ? AND ${AUTO_TITLE_SQL}`,
+        [next, row.id, userId]
+      );
+    } catch (err) {
+      // The list still shows the new name; saving it is retried next time.
+      console.error("AI chat title save failed:", err.code || err.message);
+    }
+  }
+}
 
 /* ============================================
    SIDEBAR: LIST CONVERSATIONS
@@ -39,6 +81,7 @@ export const listConversations = async (req, res) => {
       [userId]
     );
 
+    await nameUntitledChats(rows, userId);
     res.json(rows);
   } catch (err) {
     console.error("❌ listConversations error:", err);

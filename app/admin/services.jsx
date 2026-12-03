@@ -24,6 +24,8 @@ import { usePagedFetch, useDebouncedValue } from "../../lib/usePagedFetch";
 import { useResponsive } from "../../lib/useResponsive";
 import { categoryLabel as deviceLabel } from "../../lib/serviceCategories";
 import { COLORS } from "../../constants/theme";
+import { confirmAction } from "../../lib/confirm";
+import BackButton from "../../components/BackButton";
 
 const TABS = [
   { key: "PENDING", label: "Waiting" },
@@ -216,12 +218,8 @@ function ServicesPane({ status, version, shop, onBack, onOpen, selection, setSel
       contentContainerStyle={{ paddingBottom: 8 }}
       ListHeaderComponent={
         <View className="gap-3 px-4 pb-2 pt-3">
+          {onBack ? <BackButton onPress={onBack} label="Shops" className="mb-0" /> : null}
           <View className="flex-row items-center gap-2">
-            {onBack ? (
-              <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to shops" className="h-11 w-11 items-center justify-center rounded-lg bg-gray-100">
-                <Ionicons name="arrow-back" size={20} color={COLORS.primary} />
-              </Pressable>
-            ) : null}
             <View className="flex-1">
               <Text numberOfLines={1} className="text-base font-bold text-gray-900">{shop.shop_name}</Text>
               {shop.shop_id ? (
@@ -420,7 +418,15 @@ export default function AdminServices() {
               onPress={() => openReject(selectedIds, `Reject ${selectedIds.length} service${selectedIds.length === 1 ? "" : "s"}`)}
             />
             {status !== "APPROVED" ? (
-              <Button title={`Approve ${selectedIds.length}`} loading={busy} onPress={() => runBulk(selectedIds, "approve")} />
+              <Button title={`Approve ${selectedIds.length}`} loading={busy} onPress={() =>
+                  confirmAction(
+                    `Approve ${selectedIds.length} service${selectedIds.length === 1 ? "" : "s"}?`,
+                    "Approved services are shown to clients straight away.",
+                    () => runBulk(selectedIds, "approve"),
+                    { confirmLabel: "Approve" }
+                  )
+                }
+              />
             ) : null}
           </View>
         </View>

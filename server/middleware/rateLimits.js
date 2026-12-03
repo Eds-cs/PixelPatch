@@ -87,3 +87,24 @@ export const signupVerifyLimiter = rateLimit({
   limit: 20,
   ...tooMany("Too many attempts. Please wait 15 minutes and try again."),
 });
+
+// AI assistant messages from one network address (IP), on top of the
+// per-account limits in utils/ai/limits.js: stops one person spreading
+// messages over many accounts. Only answered messages count (refused or
+// failed ones cost nothing). Generous, because mobile networks put many
+// people behind one address.
+const aiIpLimit = (windowMs, limit) =>
+  rateLimit({
+    windowMs,
+    limit,
+    skipFailedRequests: true,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: (req, res, next, options) =>
+      res.status(options.statusCode).json({
+        code: "AI_IP_LIMIT",
+        error: "Too many assistant messages from this network. Please wait a while and try again.",
+      }),
+  });
+export const aiIpBurstLimiter = aiIpLimit(10 * MINUTE, 60);
+export const aiIpDailyLimiter = aiIpLimit(24 * 60 * MINUTE, 400);

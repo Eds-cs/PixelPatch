@@ -5,6 +5,7 @@
 // (user.missing_profile), then POST /api/auth/complete-profile.
 import { useState } from "react";
 import { Text, View } from "react-native";
+import { confirmAction } from "../lib/confirm";
 import { useRouter } from "expo-router";
 
 import AuthShell, { AreaBadge } from "../components/AuthShell";
@@ -162,7 +163,14 @@ export default function CompleteProfile() {
       <View className="mt-6 flex-row flex-wrap justify-center">
         <Text className="text-sm text-gray-600">{user?.email ? `Signed in as ${user.email}. ` : ""}</Text>
         <Text
-          onPress={() => logout().then(() => router.replace("/login"))}
+          onPress={() =>
+            confirmAction(
+              "Use a different account?",
+              "You'll be signed out of this account. Anything you've entered here isn't saved.",
+              () => logout().then(() => router.replace("/login")),
+              { confirmLabel: "Sign out" }
+            )
+          }
           accessibilityRole="button"
           className="text-sm font-semibold text-primary">
           Use a different account

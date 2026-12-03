@@ -7,7 +7,7 @@
 // account, so this screen never says which emails are registered.
 import { useEffect, useRef, useState } from "react";
 import { BackHandler, Platform, Text, View } from "react-native";
-import { Link, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import AuthShell from "../../components/AuthShell";
@@ -280,14 +280,10 @@ export default function ForgotPassword() {
   return (
     <AuthShell
       onBack={step > 1 ? back : undefined}
+      backFallback="/login"
       progress={{ step, total: 3 }}
     >
       {content}
-      <View className="mt-8 flex-row justify-center">
-        <Link href="/login">
-          <Text className="text-sm font-semibold text-primary">Back to sign in</Text>
-        </Link>
-      </View>
     </AuthShell>
   );
 }

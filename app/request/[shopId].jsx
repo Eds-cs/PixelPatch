@@ -15,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import BackButton from "../../components/BackButton";
 import { Ionicons } from "@expo/vector-icons";
 
 import Button from "../../components/Button";
@@ -214,7 +215,9 @@ export default function NewRequest() {
         contentContainerStyle={{ padding: 16, maxWidth: 720, width: "100%", alignSelf: "center" }}
         keyboardShouldPersistTaps="handled"
       >
-        <Stack.Screen options={{ title: "Request a repair", headerShown: true }} />
+        <Stack.Screen options={{ title: "Request a repair" }} />
+        <BackButton fallback={`/shop/${shopId}`} />
+        <Text accessibilityRole="header" className="mb-5 text-2xl font-bold text-gray-900">Request a repair</Text>
 
         {fromAssistant ? (
           <View className="mb-4 flex-row items-start gap-2 rounded-xl bg-teal-50 p-3">

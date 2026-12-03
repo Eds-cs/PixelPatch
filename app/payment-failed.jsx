@@ -10,7 +10,7 @@ export default function PaymentFailed() {
 
   return (
     <View className="flex-1 items-center justify-center bg-gray-50 p-8">
-      <Stack.Screen options={{ title: "Payment", headerShown: true }} />
+      <Stack.Screen options={{ title: "Payment" }} />
 
       <View className="mb-5 h-20 w-20 items-center justify-center rounded-full bg-red-100">
         <Ionicons name="close-circle" size={44} color="#dc2626" />
@@ -24,7 +24,7 @@ export default function PaymentFailed() {
       </Text>
 
       <View className="w-full max-w-xs">
-        <Button title="Back to my repairs" onPress={() => router.replace("/repairs")} />
+        <Button title="Go to my repairs" onPress={() => router.replace("/repairs")} />
       </View>
     </View>
   );

@@ -20,7 +20,7 @@ export default function PaymentSuccess() {
 
   return (
     <View className="flex-1 items-center justify-center bg-gray-50 p-8">
-      <Stack.Screen options={{ title: "Payment", headerShown: true }} />
+      <Stack.Screen options={{ title: "Payment" }} />
 
       <View className="mb-5 h-20 w-20 items-center justify-center rounded-full bg-emerald-100">
         <Ionicons name="checkmark-circle" size={44} color="#15803D" />

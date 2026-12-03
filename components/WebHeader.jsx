@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { confirmSignOut } from "../lib/confirm";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { usePathname, useRouter } from "expo-router";
 
@@ -196,7 +197,7 @@ export default function WebHeader() {
           role's profile page. The phone menu keeps it for quick access. */}
       {isMobile ? (
         <Pressable
-          onPress={() => { setMenuPath(null); logout(); }}
+          onPress={() => { setMenuPath(null); confirmSignOut(logout); }}
           accessibilityRole="button"
           className="mt-2 rounded-md border border-gray-300 px-3 py-3"
         >

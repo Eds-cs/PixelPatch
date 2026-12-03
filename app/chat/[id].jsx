@@ -24,7 +24,7 @@ import { chatDate, chatDay, mergeChatMessages } from "../../lib/chat";
 import { SEND_KEY_PROPS, sendOnEnterKey, sendOnSubmit } from "../../lib/enterToSend";
 import { COLORS } from "../../constants/theme";
 
-import { SHOW_BACK_BUTTONS } from "../../lib/navigation";
+import BackButton from "../../components/BackButton";
 // Longest draft taken from the link (the assistant's summary is up to 400).
 const DRAFT_PARAM_MAX = 1000;
 
@@ -159,7 +159,15 @@ function Conversation({ chatId, initialDraft = "", fromAssistant = false }) {
         setHandover(null);
       }
     };
-    if (action === "take-back") { void run(); return; }
+    if (action === "take-back") {
+      confirmAction(
+        "Take this chat back?",
+        `${chat.handler?.label || "Your employee"} won't be able to reply here any more, and you answer ${chat.client_name} yourself. The customer sees a note that you took it back.`,
+        run,
+        { confirmLabel: "Take back" }
+      );
+      return;
+    }
     confirmAction(
       `Hand this chat to ${chat.transfer.label}?`,
       `${chat.transfer.label} will answer ${chat.client_name} here. You can still read the chat, but you can't reply until you take it back. The customer sees a note that the chat was handed over.`,
@@ -192,16 +200,12 @@ function Conversation({ chatId, initialDraft = "", fromAssistant = false }) {
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50" edges={["bottom", "left", "right"]}>
-      <Stack.Screen options={{ title, headerShown: false }} />
+      <Stack.Screen options={{ title }} />
 
       {/* Top bar */}
       <View className="border-b border-gray-200 bg-white">
         <View className="w-full flex-row items-center gap-3 self-center py-2.5" style={{ maxWidth: 960, paddingHorizontal: horizontalPadding }}>
-          {SHOW_BACK_BUTTONS ? (
-            <Pressable onPress={() => router.push(INBOX[as] || "/chat")} accessibilityRole="button" accessibilityLabel="Back to messages" className="-ml-2 h-10 w-10 items-center justify-center rounded-full active:bg-gray-100">
-              <Ionicons name="chevron-back" size={24} color={COLORS.text} />
-            </Pressable>
-          ) : null}
+          <BackButton fallback={INBOX[as] || "/chat"} className="mb-0" />
           <View>
             <View className="h-10 w-10 items-center justify-center rounded-full bg-teal-100">
               <Text className="text-base font-bold text-teal-800">{title.charAt(0).toUpperCase()}</Text>

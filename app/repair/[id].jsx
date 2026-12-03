@@ -4,8 +4,6 @@ import { useState } from "react";
 import { LIMITS } from "../../lib/inputLimits";
 import {
   ActivityIndicator,
-  Alert,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -41,17 +39,17 @@ import { COVERAGE_LABELS, lengthLabel } from "../../lib/warranty";
 import WarrantyClaimList from "../../components/WarrantyClaimList";
 import { typeIcon } from "../../lib/deviceSpecs";
 
-import { SHOW_BACK_BUTTONS } from "../../lib/navigation";
-const confirm = (title, message, onConfirm) => {
-  if (Platform.OS === "web") {
-    if (window.confirm(`${title}\n\n${message}`)) onConfirm();
-    return;
-  }
-  Alert.alert(title, message, [
-    { text: "Cancel", style: "cancel" },
-    { text: "Confirm", onPress: onConfirm },
-  ]);
-};
+import BackButton from "../../components/BackButton";
+import { confirmAction, notify } from "../../lib/confirm";
+
+// "Cancel request" asks first; "Keep request" avoids two buttons both saying Cancel.
+function confirmCancelRequest(onConfirm) {
+  confirmAction("Cancel this repair request?", "The shop won't continue with it. You can't undo this.", onConfirm, {
+    confirmLabel: "Cancel request",
+    cancelLabel: "Keep request",
+    destructive: true,
+  });
+}
 
 // ---------- Layout pieces ----------
 
@@ -234,8 +232,7 @@ export default function RepairDetail() {
     try {
       await api.patch(`/client/repairs/${id}/${path}`);
       await refresh();
-      if (Platform.OS === "web") window.alert(successMessage);
-      else Alert.alert("Done", successMessage);
+      notify("Done", successMessage, { tone: "success" });
     } catch (e) {
       setActionError(e.message || "Action failed.");
     } finally {
@@ -253,11 +250,13 @@ export default function RepairDetail() {
 
   if (error || !data?.repair) {
     return (
-      <View className="flex-1 items-center justify-center bg-gray-50 p-6">
-        <Stack.Screen options={{ title: "Repair", headerShown: false }} />
-        <Text className="mb-4 text-center text-sm text-gray-500">{error || "Repair not found."}</Text>
-        <Button title="Try again" onPress={refresh} loading={refreshing} />
-        <Button title="Back to my repairs" variant="ghost" className="mt-2" onPress={() => router.push("/repairs")} />
+      <View className="flex-1 bg-gray-50" style={{ paddingVertical: 20, paddingHorizontal: horizontalPadding }}>
+        <Stack.Screen options={{ title: "Repair" }} />
+        <BackButton fallback="/repairs" />
+        <View className="flex-1 items-center justify-center p-6">
+          <Text className="mb-4 text-center text-sm text-gray-500">{error || "Repair not found."}</Text>
+          <Button title="Try again" onPress={refresh} loading={refreshing} />
+        </View>
       </View>
     );
   }
@@ -415,8 +414,11 @@ export default function RepairDetail() {
                   title={`Approve · ${quotationDueNow(quotation)}`}
                   loading={busy}
                   onPress={() =>
-                    confirm("Approve quotation", `Approve this quotation? ${quotationTermsText(quotation)} The quotation can't be changed after you approve.`, () =>
-                      act("approve", "Quotation approved.")
+                    confirmAction(
+                      "Approve this quotation?",
+                      `${quotationTermsText(quotation)} The quotation can't be changed after you approve.`,
+                      () => act("approve", "Quotation approved."),
+                      { confirmLabel: "Approve quotation" }
                     )
                   }
                 />
@@ -428,9 +430,7 @@ export default function RepairDetail() {
                     variant="outline"
                     disabled={busy}
                     onPress={() =>
-                      confirm("Cancel request", "Cancel this repair request?", () =>
-                        act("cancel", "Repair request cancelled.")
-                      )
+                      confirmCancelRequest(() => act("cancel", "Repair request cancelled."))
                     }
                   />
                 </View>
@@ -476,10 +476,11 @@ export default function RepairDetail() {
               className="mt-2"
               disabled={busy || paying}
               onPress={() =>
-                confirm(
-                  "Cancel repair",
-                  "Cancel this repair before paying the deposit? Any open payment link is closed, and the shop won't start work.",
-                  () => act("cancel", "Repair cancelled.")
+                confirmAction(
+                  "Cancel this repair?",
+                  "Any open payment link is closed and the shop won't start work. You can't undo this.",
+                  () => act("cancel", "Repair cancelled."),
+                  { confirmLabel: "Cancel repair", cancelLabel: "Keep repair", destructive: true }
                 )
               }
             />
@@ -535,8 +536,8 @@ export default function RepairDetail() {
                         variant="outline"
                         loading={busy}
                         onPress={() =>
-                          confirm(
-                            "Ask PixelPatch to review",
+                          confirmAction(
+                            "Ask PixelPatch to review?",
                             "An admin will look at your claim, the shop's answer and your photos, then decide whether the shop must do a warranty repair.",
                             async () => {
                               setBusy(true);
@@ -549,7 +550,8 @@ export default function RepairDetail() {
                               } finally {
                                 setBusy(false);
                               }
-                            }
+                            },
+                            { confirmLabel: "Ask for review" }
                           )
                         }
                       />
@@ -599,9 +601,7 @@ export default function RepairDetail() {
           variant="outline"
           loading={busy}
           onPress={() =>
-            confirm("Cancel request", "Cancel this repair request?", () =>
-              act("cancel", "Repair request cancelled.")
-            )
+            confirmCancelRequest(() => act("cancel", "Repair request cancelled."))
           }
         />
       ) : null}
@@ -616,15 +616,8 @@ export default function RepairDetail() {
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.primary} />
       }
     >
-      {/* The in-page "Back to my repairs" link replaces the stack header. */}
-      <Stack.Screen options={{ title: `Repair #${id}`, headerShown: false }} />
-
-      {SHOW_BACK_BUTTONS ? (
-        <Pressable onPress={() => router.push("/repairs")} accessibilityRole="button" className="mb-3 min-h-11 flex-row items-center gap-2 self-start">
-          <Ionicons name="arrow-back-outline" size={18} color={COLORS.primary} />
-          <Text className="text-sm font-semibold text-primary">Back to my repairs</Text>
-        </Pressable>
-      ) : null}
+      <Stack.Screen options={{ title: `Repair #${id}` }} />
+      <BackButton fallback="/repairs" />
 
       {/* Header: what, where, and how far along */}
       <View className="mb-4 overflow-hidden rounded-2xl border border-gray-200 bg-white">

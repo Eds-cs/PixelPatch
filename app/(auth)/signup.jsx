@@ -627,6 +627,7 @@ export default function SignUp() {
   return (
     <AuthShell
       onBack={step > 0 ? back : undefined}
+      backFallback="/login"
       progress={step > 0 ? { step, total: TOTAL_STEPS } : undefined}
     >
       {content}

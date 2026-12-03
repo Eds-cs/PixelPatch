@@ -1,6 +1,7 @@
 // components/PolicyPage.jsx — layout shared by the Terms and Privacy pages.
 import { ScrollView, Text, View } from "react-native";
 import { Stack } from "expo-router";
+import BackButton from "./BackButton";
 
 export default function PolicyPage({ title, updated, intro, sections }) {
   return (
@@ -8,7 +9,8 @@ export default function PolicyPage({ title, updated, intro, sections }) {
       className="flex-1 bg-gray-50"
       contentContainerStyle={{ padding: 16, paddingBottom: 40, maxWidth: 760, width: "100%", alignSelf: "center" }}
     >
-      <Stack.Screen options={{ title, headerShown: true }} />
+      <Stack.Screen options={{ title }} />
+      <BackButton fallback="/" />
 
       <View className="mb-4 rounded-xl border border-gray-200 bg-white p-5">
         <Text className="text-2xl font-extrabold text-gray-900">{title}</Text>

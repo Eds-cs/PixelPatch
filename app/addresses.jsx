@@ -9,6 +9,7 @@ import { useState } from "react";
 import { LIMITS } from "../lib/inputLimits";
 import { Pressable, Text, View } from "react-native";
 import { Stack, useRouter } from "expo-router";
+import BackButton from "../components/BackButton";
 import { Ionicons } from "@expo/vector-icons";
 
 import AsyncList from "../components/AsyncList";
@@ -109,7 +110,7 @@ export default function Addresses() {
   const remove = () => {
     const address = editing;
     confirmAction(
-      "Delete address",
+      "Delete this address?",
       `Delete "${address.label || formatAddress(address) || "this address"}"? This can't be undone.`,
       async () => {
         setBusy(true);
@@ -124,7 +125,7 @@ export default function Addresses() {
           setBusy(false);
         }
       },
-      { confirmLabel: "Delete", destructive: true }
+      { confirmLabel: "Delete address", destructive: true }
     );
   };
 
@@ -147,7 +148,7 @@ export default function Addresses() {
 
   return (
     <View className="flex-1 bg-gray-50">
-      <Stack.Screen options={{ title: "My addresses", headerShown: true }} />
+      <Stack.Screen options={{ title: "My addresses" }} />
 
       <AsyncList
         loading={loading}
@@ -159,6 +160,9 @@ export default function Addresses() {
         emptyText="No addresses saved yet."
         ListHeaderComponent={
           <View className="mb-4">
+            {/* No way back while PixelPatch still needs a Zamboanga City address. */}
+            {needsAddress && !unlocked ? null : <BackButton fallback="/profile" />}
+            <Text accessibilityRole="header" className="mb-4 text-2xl font-bold text-gray-900">My addresses</Text>
             {unlocked ? (
               <View className="mb-4 rounded-xl border border-green-200 bg-green-50 p-4">
                 <Text className="text-sm font-semibold text-green-800">You&apos;re all set</Text>

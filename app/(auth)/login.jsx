@@ -71,7 +71,7 @@ export default function Login() {
   };
 
   return (
-    <AuthShell>
+    <AuthShell backFallback="/">
       <Text accessibilityRole="header" className="text-2xl font-bold text-gray-900">
         Sign in
       </Text>
