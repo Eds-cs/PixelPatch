@@ -259,6 +259,10 @@ function PayStep({ step, title, detail, amount, last }) {
 export function QuotationSection({ quotation, clientApproved = null, viewer = "client", children }) {
   const services = quotation.services ?? [];
   const parts = quotation.parts ?? [];
+  // "Labour / custom work" set by the shop (since 2026-12-03; labor_fee).
+  const labor = Number(quotation.labor_fee ?? quotation.laborFee) || 0;
+  const laborNote = quotation.labor_note ?? quotation.laborNote ?? "Labour";
+  const itemCount = services.length + parts.length + (labor > 0 ? 1 : 0);
   const { total, depositPercent, deposit, balance, allowCash } = quotationAmounts(quotation);
   const stage = quotationStage(quotation, clientApproved, viewer);
   const date = readyBy(quotation.estimated_completion_date ?? quotation.estimated_completion_time);
@@ -286,7 +290,7 @@ export function QuotationSection({ quotation, clientApproved = null, viewer = "c
         <Text className="mt-4 text-xs font-medium text-gray-500">Total</Text>
         <Text className="text-4xl font-extrabold text-gray-900">{formatPeso(total)}</Text>
         <Text className="mt-1 text-xs text-gray-500">
-          {services.length + parts.length} item{services.length + parts.length === 1 ? "" : "s"}
+          {itemCount} item{itemCount === 1 ? "" : "s"}
           {warranty ? ` · ${warranty} warranty` : ""}
         </Text>
       </View>
@@ -313,7 +317,10 @@ export function QuotationSection({ quotation, clientApproved = null, viewer = "c
         {parts.map((part, index) => (
           <LineItem key={`part-${part.id ?? index}`} icon="hardware-chip-outline" kind="Part" name={part.name ?? "Part"} price={formatPeso(part.cost ?? part.price)} />
         ))}
-        {!services.length && !parts.length ? <Text className="py-2 text-sm text-gray-500">No items listed.</Text> : null}
+        {labor > 0 ? (
+          <LineItem icon="hammer-outline" kind="Labour" name={laborNote} price={formatPeso(labor)} />
+        ) : null}
+        {!itemCount ? <Text className="py-2 text-sm text-gray-500">No items listed.</Text> : null}
         <View className="mt-1 flex-row items-center justify-between border-t border-dashed border-gray-200 pt-3">
           <Text className="text-sm font-semibold text-gray-700">Total</Text>
           <Text className="text-base font-bold text-gray-900">{formatPeso(total)}</Text>

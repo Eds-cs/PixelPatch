@@ -5,7 +5,9 @@ import {
   listConversations,
   getConversationMessages,
   deleteConversation,
-  renameConversation
+  renameConversation,
+  archiveConversation,
+  restoreConversation
 } from "../controllers/aiHistoryController.js";
 
 const router = express.Router();
@@ -20,7 +22,11 @@ router.get(
   getConversationMessages
 );
 
-// Delete conversation
+// Archive / restore (the main list's action since 2026-12-03)
+router.post("/conversations/:id/archive", authRequired, archiveConversation);
+router.post("/conversations/:id/restore", authRequired, restoreConversation);
+
+// Delete conversation (archived chats only)
 router.delete("/conversations/:id", authRequired, deleteConversation);
 
 // Rename conversation

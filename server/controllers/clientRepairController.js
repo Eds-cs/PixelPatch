@@ -114,6 +114,8 @@ export const getClientRepairById = async (req, res) => {
       SELECT
         id,
         estimated_cost,
+        labor_fee,
+        labor_note,
         deposit_percent,
         allow_cash,
         estimated_completion_time,

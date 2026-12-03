@@ -769,6 +769,22 @@ client_approved = NULL
 
 The repair is awaiting a decision from the business.
 
+Request form rules (since 2026-12-03, `app/request/[shopId].jsx`,
+`server/routes/serviceRequests.js`):
+
+* **Services:** at least one listed service, OR "Something else / not sure"
+  (`other_service = "1"`), which sends the request with no service: the
+  client describes the problem and the shop prices it in the quotation. The
+  business repair page explains this to the shop.
+* **Preferred date:** today up to 30 days ahead, in Philippine time
+  (`server/utils/preferredDate.js`, mirror `lib/preferredDate.js`).
+* **Delivery labels** say who goes where: "I'll bring it to the shop"
+  (DROPOFF), "The shop picks it up" (PICKUP), "A technician comes to me"
+  (ONSITE). The keys are unchanged.
+* A single saved Zamboanga City address is picked by default. Devices are
+  added in place with `components/DeviceFormModal.jsx` and selected at once
+  (`POST /user/devices` returns `{ id }`).
+
 ---
 
 ## Step 2 — Business accepts or rejects
@@ -823,6 +839,14 @@ Quotation information includes at minimum:
 * estimated completion time
 
 Quotation parts may be stored separately.
+
+**Total (since 2026-12-03):** services on the request + parts + one optional
+"Labour / custom work" line (`labor_fee` with `labor_note`), so a shop can
+price work no listed service covers (e.g. a "Something else / not sure"
+request). Parts and labour are whole pesos, ₱0 to ₱1,000,000, up to 20 parts
+(`server/utils/quotationLines.js`). A ₱0 total is refused unless the request
+is a warranty repair, because a ₱0 quotation is paid in full the moment the
+client approves it.
 
 PixelPatch permits only ONE quotation per repair request.
 
@@ -1848,6 +1872,13 @@ Endpoints (all `authRequired`, owner-only):
 * `PUT /ai/messages/:id/feedback { feedback: "UP" | "DOWN" | null }`.
 * `/ai/conversations` (list, messages, rename, delete). Delete removes the
   messages from the database.
+* **Archive (since 2026-12-03):** the main list's action is Archive
+  (`POST /ai/conversations/:id/archive`, `.../restore`); `GET
+  /ai/conversations?archived=1` lists archived chats, which can still be
+  opened. Delete works only on an archived chat (`409 NOT_ARCHIVED`
+  otherwise), from the Archived list. Sending a message restores the chat.
+  Column `ai_conversations.archived_at`
+  (`server/sql/2026-12-03_ai_conversation_archive.sql`).
 
 **Chat titles (since 2026-12-03).** A chat is named after what the user asked
 (`titleFromMessage` in `server/utils/ai/chatTitle.js`): greetings and filler
@@ -2615,7 +2646,8 @@ Unused (0 rows).
 id
 request_id                  FK -> service_requests.id   (NOT unique)
 assessment_id               FK -> request_assessments.id
-labor_fee                   decimal(10,0) NOT NULL
+labor_fee                   decimal(10,0) NOT NULL   ("Labour / custom work", whole pesos; part of estimated_cost since 2026-12-03)
+labor_note                  varchar(120) NULL        (what the labour is; added 2026-12-03, server/sql/2026-12-03_quotation_labour.sql)
 estimated_cost              decimal(10,2) NOT NULL
 deposit_percent             tinyint unsigned NOT NULL DEFAULT 100   (0-100, CHECK; added 2026-11-24)
 allow_cash                  tinyint(1) NOT NULL DEFAULT 0           (balance may be paid in cash; added 2026-11-24)
@@ -2630,7 +2662,8 @@ Business rules:
 
 * one quotation per repair request, created only after an assessment
 * `estimated_cost` = sum of selected `shop_services.base_price` + sum of part
-  costs; `labor_fee` is not included
+  costs + `labor_fee` (labour counted since 2026-12-03; before that it was
+  always 0)
 
 There is NO unique constraint on `request_id`. The one-quotation rule is
 enforced only in `createQuotation`.
@@ -2888,7 +2921,10 @@ created_at, updated_at   datetime NOT NULL
 PixelPatch repairs phones, laptops and desktop computers ("CPU" = system unit).
 The specification fields per type, and which are required, live in
 `server/utils/deviceSpecs.js` (validation) and `lib/deviceSpecs.js` (form and
-display); keep them in sync. Repair requests require the device to belong to
+display); keep them in sync. Since 2026-12-03 only brand and model are
+required (a desktop only its model; custom builds have no brand); the rest is
+under "More details (optional)" in `components/DeviceFormModal.jsx`. There's
+no nickname field: `devices.name` becomes brand + model. Repair requests require the device to belong to
 the client and to have a `device_type`. Applied by
 `server/sql/2026-11-23_device_types.sql`.
 
@@ -3028,6 +3064,7 @@ user_id          FK -> users.id
 issue_category   varchar(100) NOT NULL
 ai_confidence    decimal(5,4) NOT NULL
 title            varchar(255) DEFAULT 'New Chat'
+archived_at      datetime NULL   (archived by the user; added 2026-12-03)
 created_at, updated_at   datetime NOT NULL
 ```
 

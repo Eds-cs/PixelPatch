@@ -3,6 +3,7 @@ import db from "../config/db.js";
 import { isValidDateOnly } from "../utils/dateValidation.js";
 import { onlineAmountProblem, quotationTerms } from "../utils/paymentTerms.js";
 import { startRepairFor, completeRepairFor } from "../utils/repairLifecycle.js";
+import { checkQuotationLines, isWarrantyRepair, ZERO_TOTAL_MESSAGE } from "../utils/quotationLines.js";
 import { loadPaymentState, confirmCashBalanceFor, requestPaymentFor, cancelUnpaidRepair } from "../utils/paymentPlan.js";
 import { validateWarranty } from "../utils/warranty.js";
 import { claimsForRequest } from "../utils/warrantyClaims.js";
@@ -737,6 +738,7 @@ export const createQuotation = async (req, res) => {
       estimatedCompletionTime,
       isPartsNeeded,
       parts = [],
+      labor,
       warranty,
       depositPercent,
       allowCash
@@ -744,6 +746,12 @@ export const createQuotation = async (req, res) => {
 
     if (!isValidDateOnly(estimatedCompletionTime)) {
       return res.status(400).json({ message: "A valid estimated completion date is required" });
+    }
+
+    // Parts and "Labour / custom work" (utils/quotationLines.js).
+    const lines = checkQuotationLines({ isPartsNeeded, parts, labor });
+    if (lines.error) {
+      return res.status(400).json({ success: false, message: lines.error, field: lines.field });
     }
 
     const shopId = await resolveShopIdForUser(req);
@@ -824,16 +832,19 @@ export const createQuotation = async (req, res) => {
     const serviceTotal = Number(serviceTotalRows[0].service_total || 0);
 
     /* -------------------------------------------------
-       4️⃣ Compute PARTS TOTAL
+       4️⃣ PARTS and LABOUR (checked above)
     -------------------------------------------------- */
-    const partsTotal = isPartsNeeded
-      ? parts.reduce((sum, p) => sum + Number(p.cost || 0), 0)
-      : 0;
+    const { partsTotal, laborFee, laborNote } = lines;
 
     /* -------------------------------------------------
-       5️⃣ FINAL ESTIMATED COST
+       5️⃣ FINAL ESTIMATED COST = services + parts + labour
     -------------------------------------------------- */
-    const estimatedCost = serviceTotal + partsTotal;
+    const estimatedCost = serviceTotal + partsTotal + laborFee;
+
+    // ₱0 only for a warranty repair (utils/quotationLines.js).
+    if (estimatedCost <= 0 && !(await isWarrantyRepair(Number(id)))) {
+      return res.status(400).json({ success: false, message: ZERO_TOTAL_MESSAGE, field: "labor" });
+    }
 
     // Every online part must be payable by card (₱20 minimum).
     const tooSmall = onlineAmountProblem(estimatedCost, payment.terms.depositPercent, payment.terms.allowCash);
@@ -842,24 +853,26 @@ export const createQuotation = async (req, res) => {
     }
 
     /* -------------------------------------------------
-       6️⃣ Insert quotation (labor_fee = 0)
+       6️⃣ Insert quotation
     -------------------------------------------------- */
     let result;
     try {
       result = await query(
         `INSERT INTO request_quotations
-         (request_id, assessment_id, labor_fee, estimated_cost, deposit_percent, allow_cash,
+         (request_id, assessment_id, labor_fee, labor_note, estimated_cost, deposit_percent, allow_cash,
           estimated_completion_time, is_parts_needed,
           status, created_at, updated_at)
-         VALUES (?, ?, 0, ?, ?, ?, ?, ?, 'PENDING', NOW(), NOW())`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', NOW(), NOW())`,
         [
           id,
           assessmentId,
+          laborFee,
+          laborNote,
           estimatedCost,
           payment.terms.depositPercent,
           payment.terms.allowCash ? 1 : 0,
           estimatedCompletionTime || null,
-          isPartsNeeded ? 1 : 0
+          lines.parts.length ? 1 : 0
         ]
       );
     } catch (insertError) {
@@ -879,15 +892,13 @@ export const createQuotation = async (req, res) => {
     /* -------------------------------------------------
        7️⃣ Insert PARTS (if any)
     -------------------------------------------------- */
-    if (isPartsNeeded && parts.length > 0) {
-      for (const part of parts) {
-        await query(
-          `INSERT INTO request_quotation_parts
-           (request_quotation_id, name, cost)
-           VALUES (?, ?, ?)`,
-          [quotationId, part.name, part.cost]
-        );
-      }
+    for (const part of lines.parts) {
+      await query(
+        `INSERT INTO request_quotation_parts
+         (request_quotation_id, name, cost)
+         VALUES (?, ?, ?)`,
+        [quotationId, part.name, part.cost]
+      );
     }
 
     /* -------------------------------------------------
@@ -914,6 +925,7 @@ export const createQuotation = async (req, res) => {
       breakdown: {
         serviceTotal,
         partsTotal,
+        laborFee,
         estimatedCost
       }
     });
@@ -991,6 +1003,7 @@ export const updateQuotation = async (req, res) => {
       estimatedCompletionTime,
       isPartsNeeded,
       parts = [],
+      labor,
       warranty,
       depositPercent,
       allowCash
@@ -998,6 +1011,12 @@ export const updateQuotation = async (req, res) => {
 
     if (!isValidDateOnly(estimatedCompletionTime)) {
       return res.status(400).json({ message: "A valid estimated completion date is required" });
+    }
+
+    // Parts and "Labour / custom work" (utils/quotationLines.js).
+    const lines = checkQuotationLines({ isPartsNeeded, parts, labor });
+    if (lines.error) {
+      return res.status(400).json({ success: false, message: lines.error, field: lines.field });
     }
 
     const shopId = await resolveShopIdForUser(req);
@@ -1063,25 +1082,33 @@ export const updateQuotation = async (req, res) => {
           WHERE sri.request_id = ?`,
         [id]
       );
-      const plannedParts = isPartsNeeded ? parts.reduce((sum, p) => sum + Number(p.cost || 0), 0) : 0;
-      const tooSmall = onlineAmountProblem(Number(plannedServices || 0) + plannedParts, payment.terms.depositPercent, payment.terms.allowCash);
+      const plannedTotal = Number(plannedServices || 0) + lines.partsTotal + lines.laborFee;
+      // ₱0 only for a warranty repair (utils/quotationLines.js).
+      if (plannedTotal <= 0 && !(await isWarrantyRepair(Number(id)))) {
+        return res.status(400).json({ success: false, message: ZERO_TOTAL_MESSAGE, field: "labor" });
+      }
+      const tooSmall = onlineAmountProblem(plannedTotal, payment.terms.depositPercent, payment.terms.allowCash);
       if (tooSmall) {
         return res.status(400).json({ success: false, message: tooSmall, field: "depositPercent" });
       }
     }
 
-    // 2️⃣ Update quotation (non-price fields)
+    // 2️⃣ Update quotation (non-price fields, and the labour line)
     await query(
       `UPDATE request_quotations
        SET estimated_completion_time = ?,
            is_parts_needed = ?,
+           labor_fee = ?,
+           labor_note = ?,
            deposit_percent = ?,
            allow_cash = ?,
            updated_at = NOW()
        WHERE id = ?`,
       [
         estimatedCompletionTime || null,
-        isPartsNeeded ? 1 : 0,
+        lines.parts.length ? 1 : 0,
+        lines.laborFee,
+        lines.laborNote,
         payment.terms.depositPercent,
         payment.terms.allowCash ? 1 : 0,
         quotationId
@@ -1095,15 +1122,13 @@ export const updateQuotation = async (req, res) => {
       [quotationId]
     );
 
-    if (isPartsNeeded && parts.length > 0) {
-      for (const part of parts) {
-        await query(
-          `INSERT INTO request_quotation_parts
-           (request_quotation_id, name, cost)
-           VALUES (?, ?, ?)`,
-          [quotationId, part.name, part.cost]
-        );
-      }
+    for (const part of lines.parts) {
+      await query(
+        `INSERT INTO request_quotation_parts
+         (request_quotation_id, name, cost)
+         VALUES (?, ?, ?)`,
+        [quotationId, part.name, part.cost]
+      );
     }
 
     // -------------------------------------------------
@@ -1121,12 +1146,8 @@ export const updateQuotation = async (req, res) => {
 
     const serviceTotal = Number(serviceTotalRows[0].service_total || 0);
 
-    // Parts total
-    const partsTotal = isPartsNeeded
-      ? parts.reduce((sum, p) => sum + Number(p.cost || 0), 0)
-      : 0;
-
-    const estimatedCost = serviceTotal + partsTotal;
+    // Total = services + parts + labour
+    const estimatedCost = serviceTotal + lines.partsTotal + lines.laborFee;
 
     // Update total
     await query(

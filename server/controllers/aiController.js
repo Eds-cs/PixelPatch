@@ -238,6 +238,7 @@ export const analyzeIssue = async (req, res) => {
       await conn.query(
         `UPDATE ai_conversations
             SET updated_at = NOW(),
+                archived_at = NULL,
                 issue_category = COALESCE(?, issue_category),
                 ai_confidence = COALESCE(?, ai_confidence)
           WHERE id = ?`,

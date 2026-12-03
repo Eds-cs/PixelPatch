@@ -114,7 +114,7 @@ export const getRepair = async (req, res) => {
       ),
       q("SELECT device_condition, observed_issues, recommendation, is_remote, created_at FROM request_assessments WHERE request_id = ?"),
       q(
-        `SELECT id, estimated_cost, deposit_percent, allow_cash, estimated_completion_time, status, created_at
+        `SELECT id, estimated_cost, labor_fee, labor_note, deposit_percent, allow_cash, estimated_completion_time, status, created_at
          FROM request_quotations WHERE request_id = ?`
       ),
       q("SELECT id, kind, amount, status, paid_at, gateway, confirmed_by FROM payments WHERE request_id = ? ORDER BY id"),

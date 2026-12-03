@@ -2,6 +2,11 @@
 // Device types PixelPatch repairs and the specifications required for each.
 // Keep in sync with lib/deviceSpecs.js (the app's form).
 //
+// Since 2026-12-03 only what identifies the device is required (brand and
+// model; a desktop only its model, as custom builds have no brand). The rest
+// is optional: clients found the long form overwhelming, and most specs can
+// be looked up from the model.
+//
 // brand, model, serial_number and model_number have their own devices
 // columns; every other specification is stored in devices.specs (JSON).
 
@@ -12,17 +17,17 @@ const COLUMNS = ["brand", "model", "serial_number", "model_number"];
 export const DEVICE_TYPES = {
   PHONE: {
     label: "Phone",
-    required: ["brand", "model", "storage"],
+    required: ["brand", "model"],
     specs: ["storage", "ram", "os", "color"],
   },
   LAPTOP: {
     label: "Laptop",
-    required: ["brand", "model", "processor", "ram", "storage"],
+    required: ["brand", "model"],
     specs: ["processor", "ram", "storage", "gpu", "screen_size", "os"],
   },
   DESKTOP: {
     label: "Desktop (CPU)",
-    required: ["processor", "ram", "storage"],
+    required: ["model"],
     specs: ["processor", "motherboard", "ram", "storage", "gpu", "psu", "os"],
   },
 };

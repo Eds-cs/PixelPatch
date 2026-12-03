@@ -1,7 +1,9 @@
 // app/request/[shopId].jsx
 // POST /api/service-requests  (multipart)
 //   shop_id, delivery_method, device_id, issue_description,
-//   pickup_address_id, preferred_date, notes, services[], attachments[]
+//   pickup_address_id, preferred_date, notes, services[], attachments[],
+//   other_service ("1" = "Something else / not sure": no listed service fits)
+// Devices are added in place (components/DeviceFormModal.jsx) and selected.
 import { useMemo, useState } from "react";
 import { LIMITS } from "../../lib/inputLimits";
 import {
@@ -20,7 +22,8 @@ import { Ionicons } from "@expo/vector-icons";
 
 import Button from "../../components/Button";
 import TextField from "../../components/TextField";
-import DateField, { toDateString } from "../../components/DateField";
+import DateField from "../../components/DateField";
+import DeviceFormModal from "../../components/DeviceFormModal";
 import api from "../../lib/api";
 import { isInServiceArea } from "../../constants/serviceArea";
 import { useFetch } from "../../lib/useFetch";
@@ -28,16 +31,16 @@ import { appendImage, pickImages, multipartConfig } from "../../lib/upload";
 import { formatAddress } from "../../lib/format";
 import { COLORS } from "../../constants/theme";
 import { typeLabel } from "../../lib/deviceSpecs";
+import { PREFERRED_DATE_MAX_DAYS, preferredDateRange } from "../../lib/preferredDate";
 
 const PESO = "₱";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-// A preferred date in the past is never valid, so the calendar starts at today.
-const todayString = toDateString(new Date());
-
+// Labels say who goes where (2026-12-03: "On-site" alone confused people).
+// The keys stay PICKUP / DROPOFF / ONSITE.
 const DELIVERY = [
-  { key: "PICKUP", label: "Pickup", flag: "is_pickup", hint: "The shop collects the device." },
-  { key: "DROPOFF", label: "Drop-off", flag: "is_dropoff", hint: "You bring it to the shop." },
-  { key: "ONSITE", label: "On-site", flag: "is_onsite", hint: "A technician visits you." },
+  { key: "DROPOFF", label: "I'll bring it to the shop", flag: "is_dropoff", hint: "Drop-off: you visit the shop with your device.", icon: "storefront-outline" },
+  { key: "PICKUP", label: "The shop picks it up", flag: "is_pickup", hint: "Pickup: the shop collects it from your address and repairs it at the shop.", icon: "car-outline" },
+  { key: "ONSITE", label: "A technician comes to me", flag: "is_onsite", hint: "On-site: the repair is done at your address.", icon: "home-outline" },
 ];
 
 function Card({ title, children, right }) {
@@ -52,7 +55,7 @@ function Card({ title, children, right }) {
   );
 }
 
-function SelectRow({ selected, title, subtitle, onPress }) {
+function SelectRow({ selected, title, subtitle, onPress, icon }) {
   return (
     <Pressable
       onPress={onPress}
@@ -67,6 +70,7 @@ function SelectRow({ selected, title, subtitle, onPress }) {
         size={18}
         color={selected ? COLORS.primary : COLORS.textMuted}
       />
+      {icon ? <Ionicons name={icon} size={20} color={selected ? COLORS.primary : COLORS.textMuted} style={{ marginLeft: 12 }} /> : null}
       <View className="ml-3 flex-1">
         <Text className={`text-sm font-semibold ${selected ? "text-teal-800" : "text-gray-900"}`}>
           {title}
@@ -99,8 +103,12 @@ export default function NewRequest() {
     const id = Number(param(serviceParam));
     return Number.isInteger(id) && id > 0 ? [id] : [];
   });
+  const [otherService, setOtherService] = useState(false);
   const [pickedDelivery, setDelivery] = useState(null);
-  const [addressId, setAddressId] = useState(null);
+  const [pickedAddressId, setAddressId] = useState(null);
+  // Adding a device without leaving the form: true while the pop-up is open,
+  // or the older device (no type yet) being completed.
+  const [deviceForm, setDeviceForm] = useState(null);
   const [issue, setIssue] = useState(() => param(issueParam).slice(0, ISSUE_PARAM_MAX));
 
   // Only services this shop lists count (a pre-selected one may be gone).
@@ -115,6 +123,10 @@ export default function NewRequest() {
     return matches.length === 1 ? matches[0].id : null;
   }, [devices.data, deviceTypeParam]);
   const deviceId = pickedDeviceId ?? autoDeviceId;
+  // One saved address in Zamboanga City: it's the one, until another is picked.
+  const addressId = pickedAddressId ?? (serviceAddresses.length === 1 ? serviceAddresses[0].id : null);
+  // Today to 30 days ahead (server/utils/preferredDate.js checks the same).
+  const dateRange = preferredDateRange();
   const [notes, setNotes] = useState("");
   const [preferredDate, setPreferredDate] = useState("");
   const [attachments, setAttachments] = useState([]);
@@ -152,11 +164,12 @@ export default function NewRequest() {
   const validate = () => {
     if (!deviceId) return "Choose the device that needs repair.";
     if (!delivery) return "Choose a delivery method.";
-    if (serviceIds.length === 0) return "Choose at least one service.";
+    if (serviceIds.length === 0 && !otherService) return "Choose a service, or \"Something else\" if none fits.";
     if (needsAddress && !addressId) return "Pickup and on-site service need an address.";
     if (!issue.trim()) return "Describe the issue.";
     if (!DATE_RE.test(preferredDate.trim())) return "Choose a preferred date.";
-    if (preferredDate.trim() < todayString) return "Choose today or a future date.";
+    if (preferredDate.trim() < dateRange.min) return "Choose today or a later date.";
+    if (preferredDate.trim() > dateRange.max) return `Choose a date within the next ${PREFERRED_DATE_MAX_DAYS} days.`;
     return null;
   };
 
@@ -182,6 +195,7 @@ export default function NewRequest() {
       // The server normalises a single value into an array, so repeated
       // appends are the right shape for both one and many services.
       serviceIds.forEach((sid) => fd.append("services", String(sid)));
+      if (otherService) fd.append("other_service", "1");
 
       for (let i = 0; i < attachments.length; i += 1) {
         await appendImage(fd, "attachments", attachments[i], i);
@@ -237,16 +251,9 @@ export default function NewRequest() {
           }
         >
           {(devices.data ?? []).length === 0 ? (
-            <View>
-              <Text className="mb-3 text-sm text-gray-500">
-                You haven&apos;t added a device yet.
-              </Text>
-              <Button
-                title="Add a device"
-                variant="outline"
-                onPress={() => router.push("/devices")}
-              />
-            </View>
+            <Text className="mb-3 text-sm text-gray-500">
+              Add the device that needs repair. Only its brand and model are needed.
+            </Text>
           ) : (
             (devices.data ?? []).map((d) =>
               d.device_type ? (
@@ -260,23 +267,31 @@ export default function NewRequest() {
                   onPress={() => setDeviceId(d.id)}
                 />
               ) : (
-                // Older devices need their type and specifications first.
+                // Older devices need their type first; completed right here.
                 <SelectRow
                   key={d.id}
                   selected={false}
                   title={d.name}
-                  subtitle="Add its type and specifications first (opens My devices)"
-                  onPress={() => router.push("/devices")}
+                  subtitle="Tap to add its type, then you can choose it"
+                  onPress={() => setDeviceForm(d)}
                 />
               )
             )
           )}
+          <Pressable
+            onPress={() => setDeviceForm("new")}
+            accessibilityRole="button"
+            className="min-h-12 flex-row items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 active:bg-gray-50"
+          >
+            <Ionicons name="add" size={20} color={COLORS.primary} />
+            <Text className="text-sm font-semibold text-primary">
+              {(devices.data ?? []).length ? "Add another device" : "Add a device"}
+            </Text>
+          </Pressable>
         </Card>
 
         <Card title="Services">
-          {(shopServices.data ?? []).length === 0 ? (
-            <Text className="text-sm text-gray-500">This shop has no listed services.</Text>
-          ) : (
+          {(shopServices.data ?? []).length === 0 ? null : (
             (shopServices.data ?? []).map((s) => {
               const on = serviceIds.includes(s.id);
               return (
@@ -309,6 +324,29 @@ export default function NewRequest() {
               );
             })
           )}
+          {/* No listed service fits: the shop quotes from the description. */}
+          <Pressable
+            onPress={() => setOtherService((on) => !on)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: otherService }}
+            className={`flex-row items-center rounded-lg border p-3 ${
+              otherService ? "border-primary bg-teal-50" : "border-gray-200 bg-white"
+            }`}
+          >
+            <Ionicons
+              name={otherService ? "checkbox" : "square-outline"}
+              size={18}
+              color={otherService ? COLORS.primary : COLORS.textMuted}
+            />
+            <View className="ml-3 flex-1">
+              <Text className={`text-sm font-semibold ${otherService ? "text-teal-800" : "text-gray-900"}`}>
+                Something else / not sure
+              </Text>
+              <Text className="mt-0.5 text-xs text-gray-500">
+                Describe the problem below. The shop checks the device and quotes the price.
+              </Text>
+            </View>
+          </Pressable>
         </Card>
 
         <Card title="Delivery method">
@@ -324,6 +362,7 @@ export default function NewRequest() {
                 selected={delivery === d.key}
                 title={d.label}
                 subtitle={d.hint}
+                icon={d.icon}
                 onPress={() => setDelivery(d.key)}
               />
             ))
@@ -376,9 +415,13 @@ export default function NewRequest() {
             label="Preferred date"
             value={preferredDate}
             onChange={setPreferredDate}
-            minDate={todayString}
+            minDate={dateRange.min}
+            maxDate={dateRange.max}
             placeholder="Choose a date"
           />
+          <Text className="-mt-2 mb-4 text-xs text-gray-500">
+            {`Any day from today up to ${PREFERRED_DATE_MAX_DAYS} days ahead.`}
+          </Text>
           <TextField
             label="Notes (optional)" maxLength={LIMITS.requestNotes}
             value={notes}
@@ -427,6 +470,22 @@ export default function NewRequest() {
         <Button title="Submit request" loading={submitting} onPress={submit} />
         <View className="h-10" />
       </ScrollView>
+
+      {deviceForm ? (
+        <DeviceFormModal
+          key={deviceForm === "new" ? "new" : deviceForm.id}
+          visible
+          device={deviceForm === "new" ? null : deviceForm}
+          initialType={param(deviceTypeParam)}
+          onClose={() => setDeviceForm(null)}
+          onSaved={async ({ id }) => {
+            setDeviceForm(null);
+            await devices.refresh();
+            // The device just added (or completed) is the one being repaired.
+            if (id) setDeviceId(id);
+          }}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }

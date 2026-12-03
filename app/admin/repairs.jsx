@@ -162,6 +162,7 @@ function RepairDetail({ repairId, onClose }) {
               <AdminDetail icon="receipt-outline" label={`Quotation · ${data.quotation.status.toLowerCase()}`}>
                 {adminMoney(data.quotation.estimated_cost)} · due {adminDate(data.quotation.estimated_completion_time, { time: false })}
                 {data.quotation.parts.length ? `\nParts: ${data.quotation.parts.map((p) => `${p.name} ${adminMoney(p.cost)}`).join(", ")}` : ""}
+                {Number(data.quotation.labor_fee) > 0 ? `\n${data.quotation.labor_note || "Labour"}: ${adminMoney(data.quotation.labor_fee)}` : ""}
                 {`\n${quotationTermsText(data.quotation)}`}
               </AdminDetail>
             ) : (

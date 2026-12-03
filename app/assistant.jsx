@@ -166,7 +166,10 @@ function HeaderIcon({ icon, label, onPress, disabled }) {
   );
 }
 
-function HistoryPanel({ conversations, loading, error, refreshing, onRefresh, activeId, onSelect, onRename, onDelete, disabled, loadingId, query, setQuery }) {
+// `view`: "active" (main list: rename, archive) or "archived" (restore, delete
+// for good). Archived chats can still be opened and read (since 2026-12-03).
+function HistoryPanel({ conversations, loading, error, refreshing, onRefresh, activeId, onSelect, onRename, onArchive, onRestore, onDelete, view, setView, disabled, loadingId, query, setQuery }) {
+  const archivedView = view === "archived";
   const needle = query.trim().toLowerCase();
   const filtered = conversations.filter((item) => titleOf(item).toLowerCase().includes(needle));
   // Rename is edited in place: on phones this panel already sits inside a
@@ -209,13 +212,35 @@ function HistoryPanel({ conversations, loading, error, refreshing, onRefresh, ac
         <Ionicons name="search-outline" size={16} color={COLORS.textMuted} />
         <TextInput value={query} onChangeText={setQuery} placeholder="Search chats" maxLength={LIMITS.search} placeholderTextColor="#8A9B98" accessibilityLabel="Search conversations" autoCapitalize="none" className="h-10 flex-1 px-2 text-sm text-gray-900" />
       </View>
+      <View accessibilityRole="tablist" className="mb-3 flex-row rounded-lg bg-gray-100 p-1">
+        {[["active", "Chats"], ["archived", "Archived"]].map(([key, label]) => {
+          const on = view === key;
+          return (
+            <Pressable
+              key={key}
+              onPress={() => setView(key)}
+              disabled={disabled}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on, disabled }}
+              className={`min-h-9 flex-1 flex-row items-center justify-center gap-1.5 rounded-md ${on ? "bg-white" : "active:bg-gray-200"}`}
+            >
+              <Ionicons name={key === "archived" ? "archive-outline" : "chatbubbles-outline"} size={15} color={on ? COLORS.text : COLORS.textMuted} />
+              <Text className={`text-sm ${on ? "font-semibold text-gray-900" : "text-gray-600"}`}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <View className="mb-1 flex-row items-center justify-between gap-2 px-1">
-        <Text className="text-xs font-semibold uppercase tracking-wide text-gray-500">Recent</Text>
+        <Text className="text-xs font-semibold uppercase tracking-wide text-gray-500">{archivedView ? "Archived" : "Recent"}</Text>
         <Pressable onPress={onRefresh} disabled={refreshing || disabled} accessibilityRole="button" accessibilityLabel="Refresh conversations" className="h-9 w-9 items-center justify-center rounded-full active:bg-gray-200">
           {refreshing ? <ActivityIndicator size="small" color={COLORS.textMuted} /> : <Ionicons name="refresh-outline" size={16} color={COLORS.textMuted} />}
         </Pressable>
       </View>
-      {!CAN_HOVER ? <Text className="mb-2 px-1 text-xs text-gray-500">Press and hold a chat to rename or delete it.</Text> : null}
+      {!CAN_HOVER ? (
+        <Text className="mb-2 px-1 text-xs text-gray-500">
+          {archivedView ? "Press and hold a chat to restore or delete it." : "Press and hold a chat to rename or archive it."}
+        </Text>
+      ) : null}
       {loading ? <ActivityIndicator color={COLORS.primary} /> : error ? <View className="rounded-xl bg-red-50 p-3"><Text accessibilityRole="alert" className="text-sm leading-5 text-red-700">{error}</Text><Button title="Try again" variant="ghost" onPress={onRefresh} loading={refreshing} /></View> : filtered.map((item) => {
         const active = String(activeId) === String(item.id);
         const editing = editingId === item.id;
@@ -267,13 +292,17 @@ function HistoryPanel({ conversations, loading, error, refreshing, onRefresh, ac
                   disabled={locked}
                   accessibilityRole="button"
                   accessibilityLabel={`Open ${titleOf(item)}`}
-                  accessibilityHint={CAN_HOVER ? undefined : "Press and hold for rename and delete"}
+                  accessibilityHint={CAN_HOVER ? undefined : archivedView ? "Press and hold to restore or delete" : "Press and hold to rename or archive"}
                   accessibilityState={{ selected: active, disabled: locked }}
                   // Screen readers can't easily press and hold; expose the same actions directly.
-                  accessibilityActions={[{ name: "rename", label: "Rename" }, { name: "delete", label: "Delete" }]}
+                  accessibilityActions={archivedView
+                    ? [{ name: "restore", label: "Restore" }, { name: "delete", label: "Delete" }]
+                    : [{ name: "rename", label: "Rename" }, { name: "archive", label: "Archive" }]}
                   onAccessibilityAction={({ nativeEvent }) => {
                     if (locked) return;
                     if (nativeEvent.actionName === "rename") startRename(item);
+                    if (nativeEvent.actionName === "archive") onArchive(item);
+                    if (nativeEvent.actionName === "restore") onRestore(item);
                     if (nativeEvent.actionName === "delete") onDelete(item);
                   }}
                   className={`min-h-11 flex-1 justify-center px-3 py-2 ${locked ? "opacity-60" : ""}`}
@@ -286,8 +315,17 @@ function HistoryPanel({ conversations, loading, error, refreshing, onRefresh, ac
                     so hidden buttons can't be tapped by accident. */}
                 {CAN_HOVER || showActions ? (
                   <View className="flex-row items-center pr-1" style={{ opacity: showActions ? 1 : 0 }} pointerEvents={showActions ? "auto" : "none"}>
-                    <IconAction icon="create-outline" label={`Rename ${titleOf(item)}`} disabled={locked} onPress={() => startRename(item)} onFocus={() => setRevealedId(item.id)} onBlur={CAN_HOVER ? () => conceal(item.id) : undefined} />
-                    <IconAction icon="trash-outline" label={`Delete ${titleOf(item)}`} disabled={locked} danger onPress={() => { setRevealedId(null); onDelete(item); }} onFocus={() => setRevealedId(item.id)} onBlur={CAN_HOVER ? () => conceal(item.id) : undefined} />
+                    {archivedView ? (
+                      <>
+                        <IconAction icon="arrow-undo-outline" label={`Restore ${titleOf(item)}`} disabled={locked} onPress={() => { setRevealedId(null); onRestore(item); }} onFocus={() => setRevealedId(item.id)} onBlur={CAN_HOVER ? () => conceal(item.id) : undefined} />
+                        <IconAction icon="trash-outline" label={`Delete ${titleOf(item)}`} disabled={locked} danger onPress={() => { setRevealedId(null); onDelete(item); }} onFocus={() => setRevealedId(item.id)} onBlur={CAN_HOVER ? () => conceal(item.id) : undefined} />
+                      </>
+                    ) : (
+                      <>
+                        <IconAction icon="create-outline" label={`Rename ${titleOf(item)}`} disabled={locked} onPress={() => startRename(item)} onFocus={() => setRevealedId(item.id)} onBlur={CAN_HOVER ? () => conceal(item.id) : undefined} />
+                        <IconAction icon="archive-outline" label={`Archive ${titleOf(item)}`} disabled={locked} onPress={() => { setRevealedId(null); onArchive(item); }} onFocus={() => setRevealedId(item.id)} onBlur={CAN_HOVER ? () => conceal(item.id) : undefined} />
+                      </>
+                    )}
                   </View>
                 ) : null}
               </View>
@@ -296,7 +334,15 @@ function HistoryPanel({ conversations, loading, error, refreshing, onRefresh, ac
           </View>
         );
       })}
-      {!loading && !error && !filtered.length ? <Text className="px-1 py-4 text-sm leading-5 text-gray-500">{conversations.length ? "No chats match that search." : "Your chats will appear here after you send a message."}</Text> : null}
+      {!loading && !error && !filtered.length ? (
+        <Text className="px-1 py-4 text-sm leading-5 text-gray-500">
+          {conversations.length
+            ? "No chats match that search."
+            : archivedView
+              ? "No archived chats. Archive a chat to tidy your list; you can reopen or restore it here."
+              : "Your chats will appear here after you send a message."}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -312,7 +358,12 @@ export default function Assistant() {
 function AssistantScreen() {
   const router = useRouter();
   const { isMobile, isDesktop, horizontalPadding } = useResponsive();
-  const history = useFetch("/ai/conversations", (data) => Array.isArray(data) ? data : []);
+  // "active" or "archived": which history list is shown.
+  const [historyView, setHistoryView] = useState("active");
+  const history = useFetch(
+    historyView === "archived" ? "/ai/conversations?archived=1" : "/ai/conversations",
+    (data) => Array.isArray(data) ? data : []
+  );
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const mounted = useRef(true);
@@ -474,12 +525,26 @@ function AssistantScreen() {
     await history.refresh();
   };
 
-  // DELETE /api/ai/conversations/:id — removes the conversation and its messages.
+  // POST /api/ai/conversations/:id/archive | restore. Archiving keeps every
+  // message; the chat moves to the Archived list (and stays open if it is).
+  const changeArchive = async (item, action) => {
+    if (busy.current) return;
+    setError(null);
+    try {
+      await api.post(`/ai/conversations/${item.id}/${action}`);
+      await history.refresh();
+    } catch (e) {
+      setError(e.message || (action === "archive" ? "Couldn't archive that chat." : "Couldn't restore that chat."));
+    }
+  };
+
+  // DELETE /api/ai/conversations/:id: archived chats only, from the Archived
+  // list. Removes the conversation and its messages for good.
   const deleteConversation = (item) => {
     if (busy.current) return;
     confirmAction(
-      "Delete this conversation?",
-      `"${titleOf(item)}" and its messages will be removed for good.`,
+      "Delete this chat for good?",
+      `"${titleOf(item)}" and its messages will be removed. You can't get them back.`,
       async () => {
         setError(null);
         try {
@@ -491,15 +556,15 @@ function AssistantScreen() {
           }
           await history.refresh();
         } catch (e) {
-          setError(e.message || "Couldn't delete that conversation.");
+          setError(e.message || "Couldn't delete that chat.");
         }
       },
-      { confirmLabel: "Delete conversation", destructive: true }
+      { confirmLabel: "Delete chat", destructive: true }
     );
   };
 
   const historyPanel = (
-    <HistoryPanel conversations={history.data ?? []} loading={history.loading} error={history.error} refreshing={history.refreshing} onRefresh={history.refresh} activeId={conversationId} onSelect={loadConversation} onRename={renameConversation} onDelete={deleteConversation} disabled={disabled} loadingId={loadingId} query={historyQuery} setQuery={setHistoryQuery} />
+    <HistoryPanel conversations={history.data ?? []} loading={history.loading} error={history.error} refreshing={history.refreshing} onRefresh={history.refresh} activeId={conversationId} onSelect={loadConversation} onRename={renameConversation} onArchive={(item) => changeArchive(item, "archive")} onRestore={(item) => changeArchive(item, "restore")} onDelete={deleteConversation} view={historyView} setView={setHistoryView} disabled={disabled} loadingId={loadingId} query={historyQuery} setQuery={setHistoryQuery} />
   );
   const conversationTitle = (history.data ?? []).find((item) => String(item.id) === String(conversationId))?.title;
   const empty = messages.length === 0;
@@ -659,7 +724,7 @@ function AssistantScreen() {
                 </Pressable>
               </View>
               <View className="mt-2 flex-row flex-wrap items-start justify-center gap-x-3">
-                <Text className="text-center text-xs leading-4 text-gray-500" style={{ flexShrink: 1 }}>{isMobile ? "Chats are saved. You can delete them any time." : "Chats are saved to your account. Delete one any time from your chat history."}</Text>
+                <Text className="text-center text-xs leading-4 text-gray-500" style={{ flexShrink: 1 }}>{isMobile ? "Chats are saved. Archive or delete them any time." : "Chats are saved to your account. Archive one from your chat history, or delete it for good from Archived."}</Text>
                 {draft.length >= COUNTER_FROM ? <Text accessibilityLiveRegion="polite" className={`text-xs ${tooLong ? "text-red-600" : "text-gray-500"}`}>{draft.trim().length}/{MESSAGE_MAX}</Text> : null}
               </View>
             </View>
