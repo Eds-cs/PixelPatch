@@ -29,6 +29,12 @@
 		reverse_proxy api:5000
 	}
 
+	# Expo Router's route list: never served (the app also replaces it with
+	# "Page not found", app/_sitemap.jsx).
+	handle /_sitemap* {
+		respond "Not found" 404
+	}
+
 	# Everything else is the website. Unknown paths (/shop/4, /repairs...)
 	# return index.html so links and page refreshes work.
 	handle {

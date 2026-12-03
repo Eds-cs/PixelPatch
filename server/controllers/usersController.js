@@ -1,4 +1,5 @@
 import db from "../config/db.js";
+import { checkBirthdate } from "../utils/birthdate.js";
 
 // GET all users
 export const getUsers = (req, res) => {
@@ -62,8 +63,11 @@ export const updateUser = (req, res) => {
   if (updates.photo_url && !/^(\/uploads\/[\w./-]+|https:\/\/[^\s"'<>]+)$/.test(String(updates.photo_url))) {
     return res.status(400).json({ error: "Invalid photo.", field: "photo_url" });
   }
-  if (updates.birthdate && !/^\d{4}-\d{2}-\d{2}$/.test(String(updates.birthdate))) {
-    return res.status(400).json({ error: "Birthdate must be YYYY-MM-DD.", field: "birthdate" });
+  // Accounts are 18 and over (AGENTS.md section 18), here as at sign-up.
+  if (Object.prototype.hasOwnProperty.call(updates, "birthdate")) {
+    const checked = checkBirthdate(updates.birthdate);
+    if (checked.error) return res.status(400).json({ error: checked.error, field: "birthdate" });
+    updates.birthdate = checked.birthdate;
   }
 
   db.query(

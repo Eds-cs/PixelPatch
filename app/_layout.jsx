@@ -34,7 +34,10 @@ const ADMIN_GROUP = "admin";
 const STAFF_GROUP = "staff";
 // Pages anyone can browse without an account. Everything else (requesting a
 // repair, chats, the AI assistant, profile...) asks visitors to sign in first.
-const BROWSABLE_SCREENS = ["shop", "service", "about", "help", "terms", "privacy"];
+// "+not-found" (unknown addresses) and "_sitemap" show "Page not found" to
+// everyone, signed in or not, instead of redirecting to sign-in.
+const NOT_FOUND_SCREENS = ["+not-found", "_sitemap"];
+const BROWSABLE_SCREENS = ["shop", "service", "about", "help", "terms", "privacy", ...NOT_FOUND_SCREENS];
 const BROWSABLE_TABS = [undefined, "index", "services"]; // home and services
 
 function isBrowsable(segments) {
@@ -51,15 +54,15 @@ function safeRedirect(value) {
   return value;
 }
 // Shared informational screens an admin may still open outside the portal.
-const ADMIN_SHARED = ["settings", "help", "about", "terms", "privacy"];
+const ADMIN_SHARED = ["settings", "help", "about", "terms", "privacy", ...NOT_FOUND_SCREENS];
 // "Finish setting up" (birthday, phone, address a Google account still needs),
 // and the pages a client may open before finishing it.
 const COMPLETE_PROFILE = "complete-profile";
 // Screens a client without a Zamboanga City address may still open
 // ("Finish setting up" asks for one itself).
 // Anyone may delete their account without finishing these first.
-const NO_ADDRESS_ALLOWED = ["addresses", COMPLETE_PROFILE, "settings", "delete-account", "help", "about", "terms", "privacy"];
-const PROFILE_NOT_NEEDED = [COMPLETE_PROFILE, "settings", "delete-account", "help", "about", "terms", "privacy"];
+const NO_ADDRESS_ALLOWED = ["addresses", COMPLETE_PROFILE, "settings", "delete-account", "help", "about", "terms", "privacy", ...NOT_FOUND_SCREENS];
+const PROFILE_NOT_NEEDED = [COMPLETE_PROFILE, "settings", "delete-account", "help", "about", "terms", "privacy", ...NOT_FOUND_SCREENS];
 
 function homeFor({ isAdmin, isBusiness }) {
   if (isAdmin) return "/admin/dashboard";
