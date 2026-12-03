@@ -28,6 +28,7 @@ export const LIMITS = {
   rejectionReason: 1000,
   assessmentField: 1000,    // condition, observed issues, recommendation
   partName: 100,
+  laborNote: 120,          // request_quotations.labor_note varchar(120)
   chatMessage: 1000,
   reviewComment: 1000,
   disputeText: 1000,        // complaint, shop response, admin explanation

@@ -8,6 +8,8 @@ import { SERVICE_AREA_MESSAGE, isInServiceArea } from "../utils/serviceArea.js";
 
 import { LIMITS, limitText } from "../utils/inputLimits.js";
 import { ownOrStaffShopIds } from "../utils/staff.js";
+import { preferredDateProblem } from "../utils/preferredDate.js";
+import { removeUploadedFiles } from "../utils/fileSignatures.js";
 
 const router = express.Router();
 
@@ -23,6 +25,13 @@ router.post(
     notes: ["Notes", LIMITS.requestNotes],
   }),
   async (req, res) => {
+    // Every refusal deletes the photos multer already saved, so they don't
+    // pile up as orphan files. Once the request row exists they're kept.
+    let saved = false;
+    const refuse = (status, body) => {
+      removeUploadedFiles(req);
+      return res.status(status).json(body);
+    };
     try {
       const {
         shop_id,
@@ -40,19 +49,30 @@ router.post(
       if (services && !Array.isArray(services)) {
         services = [services];
       }
+      if (!Array.isArray(services)) services = [];
+      // "Something else / not sure" (since 2026-12-03): no listed service fits,
+      // so the request goes without one. The client describes the problem and
+      // the shop prices it in the quotation (a quotation may have no services,
+      // like a warranty repair's).
+      const otherService = String(req.body.other_service ?? "") === "1";
       const client_id = req.user.id;
 
       // Validate required fields
       if (!shop_id || !delivery_method || !device_id || !issue_description || !preferred_date) {
-          return res.status(400).json({ message: "Required fields missing." });
+          return refuse(400, { message: "Required fields missing." });
       }
 
-        if (!Array.isArray(services) || services.length === 0) {
-          return res.status(400).json({ message: "At least one service is required." });
+        if (services.length === 0 && !otherService) {
+          return refuse(400, { message: "Choose a service, or \"Something else\" if none fits." });
         }
 
+      // Preferred date: today up to 30 days ahead, in Philippine time.
+      const dateProblem = preferredDateProblem(preferred_date);
+      const preferredDate = String(preferred_date).trim();
+      if (dateProblem) return refuse(400, { message: dateProblem, field: "preferred_date" });
+
         if (delivery_method !== "DROPOFF" && !pickup_address_id) {
-          return res.status(400).json({ message: "Pickup and on-site service require an address." });
+          return refuse(400, { message: "Pickup and on-site service require an address." });
       }
 
       // The address must be one of the client's own, inside Zamboanga City.
@@ -62,10 +82,10 @@ router.post(
           [pickup_address_id, client_id]
         );
         if (!address) {
-          return res.status(400).json({ message: "Choose one of your saved addresses." });
+          return refuse(400, { message: "Choose one of your saved addresses." });
         }
         if (!isInServiceArea(address)) {
-          return res.status(400).json({ message: SERVICE_AREA_MESSAGE });
+          return refuse(400, { message: SERVICE_AREA_MESSAGE });
         }
       }
 
@@ -82,15 +102,15 @@ router.post(
         [shop_id]
       );
       if (!shop || Number(shop.is_verified) !== 1) {
-        return res.status(400).json({ message: "This shop isn't accepting repair requests yet." });
+        return refuse(400, { message: "This shop isn't accepting repair requests yet." });
       }
       // A suspended owner can't sign in to answer requests (utils/accountStatus.js).
       if (shop.owner_suspended_at) {
-        return res.status(400).json({ message: "This shop isn't accepting repair requests right now." });
+        return refuse(400, { message: "This shop isn't accepting repair requests right now." });
       }
       // Shop owners and staff may book repairs at other shops, never their own.
       if ((await ownOrStaffShopIds(req.user.id)).includes(Number(shop_id))) {
-        return res.status(400).json({ message: "You can't request a repair from your own shop." });
+        return refuse(400, { message: "You can't request a repair from your own shop." });
       }
 
       // The device must be the client's own, with its type and specifications
@@ -100,10 +120,10 @@ router.post(
         [device_id, client_id]
       );
       if (!device) {
-        return res.status(400).json({ message: "Choose one of your own devices." });
+        return refuse(400, { message: "Choose one of your own devices." });
       }
       if (!device.device_type) {
-        return res.status(400).json({
+        return refuse(400, {
           message: "Add this device's type and specifications in My devices before requesting a repair.",
         });
       }
@@ -111,16 +131,18 @@ router.post(
       // Every selected service must belong to this shop and be admin-approved.
       const serviceIds = [...new Set(services.map(Number))];
       if (serviceIds.some((serviceId) => !Number.isSafeInteger(serviceId) || serviceId <= 0)) {
-        return res.status(400).json({ message: "Invalid service selection." });
+        return refuse(400, { message: "Invalid service selection." });
       }
-      const [validServices] = await db.promise().query(
-        `SELECT id FROM shop_services
-         WHERE shop_id = ? AND review_status = 'APPROVED'
-           AND id IN (${serviceIds.map(() => "?").join(",")})`,
-        [shop_id, ...serviceIds]
-      );
-      if (validServices.length !== serviceIds.length) {
-        return res.status(400).json({ message: "One or more selected services aren't available from this shop." });
+      if (serviceIds.length) {
+        const [validServices] = await db.promise().query(
+          `SELECT id FROM shop_services
+           WHERE shop_id = ? AND review_status = 'APPROVED'
+             AND id IN (${serviceIds.map(() => "?").join(",")})`,
+          [shop_id, ...serviceIds]
+        );
+        if (validServices.length !== serviceIds.length) {
+          return refuse(400, { message: "One or more selected services aren't available from this shop." });
+        }
       }
       services = serviceIds;
 
@@ -128,7 +150,7 @@ router.post(
       const t = await resolveShopDeliveryTypes(shop_id);
 
       if (!t.is_pickup && !t.is_dropoff && !t.is_onsite) {
-        return res.status(400).json({ message: "This shop is not accepting repair requests yet." });
+        return refuse(400, { message: "This shop is not accepting repair requests yet." });
       }
 
       const allowed = {
@@ -138,7 +160,7 @@ router.post(
       };
 
       if (!allowed[delivery_method]) {
-        return res.status(400).json({
+        return refuse(400, {
           message: `Shop does not support delivery method: ${delivery_method}`
         });
       }
@@ -158,12 +180,13 @@ router.post(
           device_id,
           issue_description,
           pickup_address_id,
-          preferred_date,
+          preferredDate,
           notes
         ]
       );
 
       const request_id = result.insertId;
+      saved = true;
 
       /* -----------------------------------------------------------
          INSERT SELECTED SERVICES INTO service_request_items
@@ -223,6 +246,7 @@ router.post(
 
     } catch (err) {
       console.error("Service Request Error:", err);
+      if (!saved) removeUploadedFiles(req);
       res.status(500).json({
         message: "Server error creating service request"
       });

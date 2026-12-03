@@ -34,8 +34,9 @@ import PolicyModal from "../components/PolicyModal";
 import api from "../lib/api";
 import { useFetch } from "../lib/useFetch";
 import { useAuth } from "../lib/auth";
+import { useResponsive } from "../lib/useResponsive";
 import { appendFile, multipartConfig, pickDocument } from "../lib/upload";
-import { shopTermsProblem } from "../lib/paymentTerms";
+import { shopTermsLabel, shopTermsProblem } from "../lib/paymentTerms";
 import { CUSTOM_CATEGORY_MAX, OFFERED_CATEGORIES, categoryLabel } from "../lib/serviceCategories";
 import { BANKS, ENABLED_PAYOUT_METHODS, PAYOUT_LABELS } from "../lib/payoutMethods";
 import { BUSINESS_PRIVACY, BUSINESS_TERMS } from "../lib/policies/business";
@@ -115,11 +116,261 @@ function Chip({ label, selected, onPress, invalid }) {
   );
 }
 
-function Card({ title, children, invalid }) {
+// What each step is for, shown in the step list.
+// The line under each step's title.
+const STEP_INTROS = [
+  "Who you are and how PixelPatch reaches you. We check that the business email is yours.",
+  "Your shop must be in Zamboanga City. Clients see your opening hours.",
+  "The repairs you offer. An admin approves each service before clients see it.",
+  "Where PixelPatch sends your money, and how clients pay you by default.",
+  "Upload proof of your business, check your details, then submit.",
+];
+
+const STEP_HINTS = [
+  "Name, email and phone",
+  "Address and opening hours",
+  "What you repair",
+  "Payout and payment terms",
+  "Documents and review",
+];
+
+// Why join, for the page before the form. Only what PixelPatch actually does
+// (AGENTS.md "Payment terms", "Business rules"): keep it in step with them.
+const BENEFITS = [
+  { icon: "cash-outline", title: "No commission on repairs", text: "What clients pay for a repair is yours. PixelPatch doesn't take a cut." },
+  { icon: "shield-checkmark-outline", title: "A Verified badge", text: "Every shop is checked by a PixelPatch admin, so clients know you're a real business." },
+  { icon: "sparkles-outline", title: "Clients sent your way", text: "The PixelPatch assistant recommends verified shops that offer the repair a client needs." },
+  { icon: "card-outline", title: "Payments handled", text: "Clients pay online through PixelPatch, and you can choose to accept cash for the balance." },
+  { icon: "people-outline", title: "Room for your team", text: "Add technicians to your shop and hand them repairs and client chats." },
+];
+
+const NEEDS = [
+  { text: "A shop in Zamboanga City", required: true },
+  { text: "Your business (Mayor's) permit, as a photo or PDF", required: true },
+  { text: "A business email you can open (we send it a code)", required: true },
+  { text: "A GCash account for payouts and your business TIN", required: true },
+  { text: "DTI or SEC registration and BIR Form 2303, if you have them", required: false },
+];
+
+// Card for one part of a step.
+function Card({ title, hint, children, invalid }) {
   return (
-    <View className={`mb-4 rounded-xl border bg-white p-4 ${invalid ? "border-red-500" : "border-gray-200"}`}>
-      {title ? <Text className="mb-3 text-sm font-bold uppercase tracking-wide text-gray-500">{title}</Text> : null}
-      {children}
+    <View className={`mb-4 rounded-2xl border bg-white p-4 sm:p-5 ${invalid ? "border-red-500" : "border-gray-200"}`}>
+      {title ? <Text className="text-base font-bold text-gray-900">{title}</Text> : null}
+      {hint ? <Text className="mt-0.5 text-sm leading-5 text-gray-500">{hint}</Text> : null}
+      <View className={title || hint ? "mt-4" : ""}>{children}</View>
+    </View>
+  );
+}
+
+function StepDot({ index, current }) {
+  const done = index < current;
+  const active = index === current;
+  return (
+    <View className={`h-8 w-8 items-center justify-center rounded-full ${done || active ? "bg-primary" : "border border-gray-300 bg-white"}`}>
+      {done ? (
+        <Ionicons name="checkmark" size={16} color="#fff" />
+      ) : (
+        <Text className={`text-sm font-bold ${active ? "text-white" : "text-gray-500"}`}>{index + 1}</Text>
+      )}
+    </View>
+  );
+}
+
+// Desktop: the steps down the left side. Finished steps can be reopened.
+function StepRail({ step, onOpen, disabled }) {
+  return (
+    <View accessibilityRole="list" className="rounded-2xl border border-gray-200 bg-white p-3">
+      {STEPS.map((label, i) => {
+        const canOpen = i < step && !disabled;
+        const active = i === step;
+        return (
+          <Pressable
+            key={label}
+            onPress={() => canOpen && onOpen(i)}
+            disabled={!canOpen}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active, disabled: !canOpen }}
+            accessibilityLabel={`Step ${i + 1}, ${label}${i < step ? ", done" : active ? ", current" : ""}`}
+            className={`flex-row items-center gap-3 rounded-xl px-3 py-3 ${active ? "bg-teal-50" : canOpen ? "active:bg-gray-50" : ""}`}
+          >
+            <StepDot index={i} current={step} />
+            <View className="flex-1">
+              <Text className={`text-sm font-semibold ${active ? "text-teal-900" : i < step ? "text-gray-900" : "text-gray-500"}`}>{label}</Text>
+              <Text className="text-xs text-gray-500">{STEP_HINTS[i]}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+// Phones and tablets: "Step 2 of 5" with a bar of segments.
+function StepProgress({ step }) {
+  return (
+    <View className="mb-5">
+      <View className="mb-2 flex-row items-baseline justify-between">
+        <Text className="text-sm font-semibold text-teal-900">{`Step ${step + 1} of ${STEPS.length}`}</Text>
+        <Text className="text-xs text-gray-500">{step < STEPS.length - 1 ? `Next: ${STEPS[step + 1]}` : "Last step"}</Text>
+      </View>
+      <View className="flex-row gap-1.5" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {STEPS.map((label, i) => (
+          <View key={label} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-gray-200"}`} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// One line of the review: what was entered, and a link back to that step.
+function ReviewRow({ label, value, onEdit, last }) {
+  return (
+    <View className={`flex-row items-start gap-3 py-3 ${last ? "" : "border-b border-gray-100"}`}>
+      <View className="flex-1">
+        <Text className="text-xs font-medium text-gray-500">{label}</Text>
+        <Text className="mt-0.5 text-sm leading-5 text-gray-900">{value || "Not given"}</Text>
+      </View>
+      {onEdit ? (
+        <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel={`Edit ${label}`} hitSlop={6} className="min-h-11 justify-center px-1">
+          <Text className="text-sm font-semibold text-primary">Edit</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+// The page before the form: why join, what to have ready, what happens next.
+function PartnerIntro({ onStart, isMobile, isDesktop }) {
+  return (
+    <View>
+      <View className="mb-6 overflow-hidden rounded-3xl bg-teal-900 p-6 sm:p-8">
+        <View className="mb-4 h-12 w-12 items-center justify-center rounded-2xl bg-teal-700">
+          <Ionicons name="storefront" size={24} color="#fff" />
+        </View>
+        <Text accessibilityRole="header" className={`font-extrabold text-white ${isMobile ? "text-3xl" : "text-4xl"}`}>
+          List your repair shop on PixelPatch
+        </Text>
+        <Text className="mt-3 max-w-xl text-base leading-6 text-teal-100">
+          People in Zamboanga City use PixelPatch to find a verified repair shop, chat with it and pay safely. Apply
+          once, and your shop goes live after an admin checks it.
+        </Text>
+        <View className="mt-6" style={isMobile ? undefined : { maxWidth: 260 }}>
+          <Pressable
+            onPress={onStart}
+            accessibilityRole="button"
+            className="h-12 flex-row items-center justify-center gap-2 rounded-lg bg-white px-5 active:bg-teal-50"
+          >
+            <Text className="text-base font-semibold text-teal-900">Start application</Text>
+            <Ionicons name="arrow-forward" size={18} color={COLORS.primary} />
+          </Pressable>
+        </View>
+      </View>
+
+      <View className={isDesktop ? "flex-row items-start gap-6" : ""}>
+        <View className="mb-6" style={isDesktop ? { flex: 3 } : undefined}>
+          <Text className="mb-3 text-lg font-bold text-gray-900">Why shops join</Text>
+          <View className="rounded-2xl border border-gray-200 bg-white px-4">
+            {BENEFITS.map((item, i) => (
+              <View key={item.title} className={`flex-row items-start gap-3 py-4 ${i < BENEFITS.length - 1 ? "border-b border-gray-100" : ""}`}>
+                <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">
+                  <Ionicons name={item.icon} size={20} color={COLORS.primary} />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-base font-semibold text-gray-900">{item.title}</Text>
+                  <Text className="mt-0.5 text-sm leading-5 text-gray-600">{item.text}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={isDesktop ? { flex: 2 } : undefined}>
+          <Text className="mb-3 text-lg font-bold text-gray-900">What you&apos;ll need</Text>
+          <View className="mb-6 rounded-2xl border border-gray-200 bg-white p-4">
+            {NEEDS.map((item) => (
+              <View key={item.text} className="mb-3 flex-row items-start gap-2.5">
+                <Ionicons
+                  name={item.required ? "checkmark-circle" : "ellipse-outline"}
+                  size={18}
+                  color={item.required ? COLORS.primary : COLORS.textMuted}
+                  style={{ marginTop: 1 }}
+                />
+                <Text className={`flex-1 text-sm leading-5 ${item.required ? "text-gray-800" : "text-gray-600"}`}>
+                  {item.text}
+                  {item.required ? "" : " (optional)"}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <Text className="mb-3 text-lg font-bold text-gray-900">What happens next</Text>
+          <View className="mb-6 rounded-2xl border border-gray-200 bg-white p-4">
+            {[
+              ["Apply", "Five short steps about your shop, services and payout."],
+              ["We check your shop", "A PixelPatch admin reviews your details and documents, then emails you."],
+              ["Start taking repairs", "Your business portal opens and clients can find your shop."],
+            ].map(([title, text], i) => (
+              <View key={title} className="flex-row gap-3">
+                <View className="items-center">
+                  <View className="h-7 w-7 items-center justify-center rounded-full bg-primary">
+                    <Text className="text-xs font-bold text-white">{i + 1}</Text>
+                  </View>
+                  {i < 2 ? <View className="my-1 w-0.5 flex-1 bg-teal-100" /> : null}
+                </View>
+                <View className={`flex-1 ${i < 2 ? "pb-4" : ""}`}>
+                  <Text className="text-sm font-semibold text-gray-900">{title}</Text>
+                  <Text className="mt-0.5 text-sm leading-5 text-gray-600">{text}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      </View>
+
+      <Button title="Start application" onPress={onStart} className={isMobile ? "" : "self-start px-8"} />
+    </View>
+  );
+}
+
+// After applying: where the application is.
+function ApplicationTimeline({ approved }) {
+  const stages = [
+    { title: "Application sent", text: "We have your shop details and documents.", done: true },
+    {
+      title: "Admin review",
+      text: approved ? "Your shop and documents were checked." : "A PixelPatch admin is checking your shop. We'll email you.",
+      done: approved,
+      current: !approved,
+    },
+    { title: "Business portal", text: approved ? "Your shop is live." : "Opens as soon as your shop is approved.", done: approved },
+  ];
+  return (
+    <View className="mt-6 w-full">
+      {stages.map((stage, i) => (
+        <View key={stage.title} className="flex-row gap-3">
+          <View className="items-center">
+            <View
+              className={`h-8 w-8 items-center justify-center rounded-full ${
+                stage.done ? "bg-primary" : stage.current ? "border-2 border-amber-500 bg-amber-50" : "border border-gray-300 bg-white"
+              }`}
+            >
+              {stage.done ? (
+                <Ionicons name="checkmark" size={16} color="#fff" />
+              ) : stage.current ? (
+                <Ionicons name="time-outline" size={16} color={COLORS.warning} />
+              ) : (
+                <Text className="text-xs font-bold text-gray-500">{i + 1}</Text>
+              )}
+            </View>
+            {i < stages.length - 1 ? <View className={`my-1 w-0.5 flex-1 ${stage.done ? "bg-primary" : "bg-gray-200"}`} /> : null}
+          </View>
+          <View className={`flex-1 ${i < stages.length - 1 ? "pb-5" : ""}`}>
+            <Text className={`text-sm font-semibold ${stage.done || stage.current ? "text-gray-900" : "text-gray-500"}`}>{stage.title}</Text>
+            <Text className="mt-0.5 text-sm leading-5 text-gray-600">{stage.text}</Text>
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -130,6 +381,9 @@ const FieldError = ({ message }) =>
 export default function BecomePartner() {
   const router = useRouter();
   const scrollRef = useRef(null);
+  const { isMobile, isDesktop, horizontalPadding } = useResponsive();
+  // false = the page explaining what joining means; true = the form.
+  const [started, setStarted] = useState(false);
   const { isBusiness, refreshSession } = useAuth();
   // An existing registration: waiting for an admin, or already approved.
   const myShop = useFetch("/my-shop");
@@ -367,6 +621,21 @@ export default function BecomePartner() {
     setErrors({});
     setFormError(null);
     setStep((s) => Math.max(s - 1, 0));
+    scrollRef.current?.scrollTo?.({ y: 0, animated: false });
+  };
+
+  // Reopen a finished step (the step list and the review's Edit links).
+  const openStep = (n) => {
+    if (n >= step || busy) return;
+    setErrors({});
+    setFormError(null);
+    setStep(n);
+    scrollRef.current?.scrollTo?.({ y: 0, animated: false });
+  };
+
+  const start = () => {
+    setStarted(true);
+    scrollRef.current?.scrollTo?.({ y: 0, animated: false });
   };
 
   const submit = async () => {
@@ -480,41 +749,47 @@ export default function BecomePartner() {
     return (
       <ScrollView
         className="flex-1 bg-gray-50"
-        contentContainerStyle={{ padding: 16, maxWidth: 720, width: "100%", alignSelf: "center" }}
+        contentContainerStyle={{ paddingVertical: 16, paddingHorizontal: horizontalPadding, maxWidth: 640, width: "100%", alignSelf: "center" }}
       >
         <Stack.Screen options={{ title: "Become a partner" }} />
         <BackButton fallback="/profile" />
-        <View className="items-center rounded-xl border border-gray-200 bg-white p-6">
-          <View
-            className={`mb-4 h-16 w-16 items-center justify-center rounded-full ${
-              approved ? "bg-success-soft" : "bg-warning-soft"
-            }`}
-          >
-            <Ionicons
-              name={approved ? "checkmark-circle" : "time"}
-              size={34}
-              color={approved ? COLORS.success : COLORS.warning}
-            />
+        <View className="rounded-2xl border border-gray-200 bg-white p-6">
+          <View className="flex-row items-center gap-4">
+            <View className={`h-14 w-14 items-center justify-center rounded-2xl ${approved ? "bg-success-soft" : "bg-warning-soft"}`}>
+              <Ionicons name={approved ? "storefront" : "time"} size={28} color={approved ? COLORS.success : COLORS.warning} />
+            </View>
+            <View className="flex-1">
+              <Text accessibilityRole="header" className="text-xl font-bold text-gray-900">
+                {approved ? "Your shop is approved" : "Your application is under review"}
+              </Text>
+              {application?.shopName ? <Text className="mt-0.5 text-base font-semibold text-primary">{application.shopName}</Text> : null}
+            </View>
           </View>
-          <Text className="text-center text-xl font-bold text-gray-900">
-            {approved ? "Your shop is approved" : "Your application is under review"}
-          </Text>
-          {application?.shopName ? (
-            <Text className="mt-1 text-center text-base font-semibold text-primary">{application.shopName}</Text>
-          ) : null}
-          <Text className="mt-3 text-center text-sm leading-6 text-gray-600">
+          <Text className="mt-4 text-sm leading-6 text-gray-600">
             {approved
               ? "Your business portal is ready. You can still browse PixelPatch and book repairs at other shops."
-              : "A PixelPatch admin checks every new shop and its documents before it goes live. You'll get an email when it's approved; until then you can keep using PixelPatch as a customer."}
+              : "Until it's approved you can keep using PixelPatch as a customer. Most of the review is checking your business permit, so make sure it's readable."}
           </Text>
+
+          <ApplicationTimeline approved={approved} />
+
           {statusNote ? (
-            <Text className="mt-4 rounded-lg bg-gray-50 p-3 text-center text-sm text-gray-700">{statusNote}</Text>
+            <View className="mt-2 flex-row items-start gap-2 rounded-lg bg-gray-50 p-3">
+              <Ionicons name="information-circle-outline" size={18} color={COLORS.textMuted} />
+              <Text className="flex-1 text-sm leading-5 text-gray-700">{statusNote}</Text>
+            </View>
           ) : null}
-          <View className="mt-5 w-full gap-3">
+          <View className={`mt-5 ${isMobile ? "" : "flex-row"}`}>
             {isBusiness ? (
-              <Button title="Open business portal" onPress={() => router.replace("/business/dashboard")} />
+              <Button title="Open business portal" onPress={() => router.replace("/business/dashboard")} className={isMobile ? "" : "px-8"} />
             ) : (
-              <Button title={approved ? "Open business portal" : "Check status"} loading={checking} onPress={checkStatus} />
+              <Button
+                title={approved ? "Open business portal" : "Check status"}
+                variant={approved ? "primary" : "outline"}
+                loading={checking}
+                onPress={checkStatus}
+                className={isMobile ? "" : "px-8"}
+              />
             )}
           </View>
         </View>
@@ -525,36 +800,46 @@ export default function BecomePartner() {
   const singlePayout = ENABLED_PAYOUT_METHODS.length === 1;
   const isBank = payment.payment_method === "BANK";
 
+  const deliveryLabels = DELIVERY_OPTIONS.filter((opt) => delivery[opt.key]).map((opt) => opt.label);
+  const filledServices = services.filter((svc) => svc.repair_service.trim());
+  const accountNumber = payment.account_number.replace(/\D/g, "");
+
   return (
     <KeyboardAvoidingView className="flex-1 bg-gray-50" behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ padding: 16, maxWidth: 720, width: "100%", alignSelf: "center" }}
+        contentContainerStyle={{
+          paddingVertical: 16,
+          paddingHorizontal: horizontalPadding,
+          maxWidth: isDesktop ? 1120 : 760,
+          width: "100%",
+          alignSelf: "center",
+        }}
         keyboardShouldPersistTaps="handled"
       >
         <Stack.Screen options={{ title: "Become a partner" }} />
-        {/* Back goes to the previous step; on the first step it leaves the form. */}
-        <BackButton fallback="/profile" onPress={step > 0 ? back : undefined} disabled={busy} />
-        <Text accessibilityRole="header" className="mb-5 text-2xl font-bold text-gray-900">Become a partner</Text>
+        {/* Back: the previous step; on the first step, the page before the form; there, out. */}
+        <BackButton
+          fallback="/profile"
+          onPress={!started ? undefined : step > 0 ? back : () => setStarted(false)}
+          disabled={busy}
+        />
 
-        {/* Step indicator */}
-        <View className="mb-5 flex-row items-center">
-          {STEPS.map((label, i) => (
-            <View key={label} className="flex-1 flex-row items-center">
-              <View className={`h-8 w-8 items-center justify-center rounded-full ${i <= step ? "bg-primary" : "bg-gray-200"}`}>
-                {i < step ? (
-                  <Ionicons name="checkmark" size={16} color="#fff" />
-                ) : (
-                  <Text className={`text-xs font-bold ${i === step ? "text-white" : "text-gray-500"}`}>{i + 1}</Text>
-                )}
-              </View>
-              {i < STEPS.length - 1 ? <View className={`h-0.5 flex-1 ${i < step ? "bg-primary" : "bg-gray-200"}`} /> : null}
+        {!started ? (
+          <PartnerIntro onStart={start} isMobile={isMobile} isDesktop={isDesktop} />
+        ) : (
+        <View className={isDesktop ? "flex-row items-start gap-8" : ""}>
+          {isDesktop ? (
+            <View style={{ width: 280 }}>
+              <Text className="mb-3 text-sm font-semibold text-gray-500">Your application</Text>
+              <StepRail step={step} onOpen={openStep} disabled={busy} />
             </View>
-          ))}
-        </View>
-        <Text className="mb-4 text-lg font-bold text-gray-900">
-          {step + 1}. {STEPS[step]}
-        </Text>
+          ) : null}
+
+          <View className="flex-1" style={{ minWidth: 0 }}>
+        {isDesktop ? null : <StepProgress step={step} />}
+        <Text accessibilityRole="header" className="text-2xl font-bold text-gray-900">{STEPS[step]}</Text>
+        <Text className="mb-5 mt-1 text-sm leading-5 text-gray-600">{STEP_INTROS[step]}</Text>
 
         {formError ? (
           <View accessibilityRole="alert" className="mb-4 flex-row items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
@@ -673,7 +958,7 @@ export default function BecomePartner() {
         {/* ---------- 2. Location ---------- */}
         {step === 1 ? (
           <View>
-            <Card title="Address">
+            <Card title="Address" hint="Where clients drop off devices, and where pickups start.">
               <TextField
                 label="Street"
                 value={loc.street}
@@ -733,8 +1018,7 @@ export default function BecomePartner() {
         {/* ---------- 3. Services ---------- */}
         {step === 2 ? (
           <View>
-            <Card title="How customers reach you" invalid={Boolean(errors.delivery)}>
-              <Text className="mb-3 text-sm text-gray-600">Choose every option your shop offers.</Text>
+            <Card title="How customers reach you" hint="Choose every option your shop offers." invalid={Boolean(errors.delivery)}>
               {DELIVERY_OPTIONS.map((opt) => {
                 const on = delivery[opt.key];
                 return (
@@ -990,10 +1274,7 @@ export default function BecomePartner() {
         {/* ---------- 5. Documents ---------- */}
         {step === 4 ? (
           <View>
-            <Card title="Proof of business">
-              <Text className="mb-3 text-sm leading-5 text-gray-600">
-                An admin checks these before your shop goes live. Upload a clear photo or PDF, up to 10 MB each.
-              </Text>
+            <Card title="Proof of business" hint="An admin checks these before your shop goes live. A clear photo or PDF, up to 10 MB each.">
               {DOCUMENTS.map((doc) => {
                 const file = documents[doc.key];
                 const err = errors[`documents.${doc.key}`];
@@ -1025,6 +1306,32 @@ export default function BecomePartner() {
               <FieldError message={errors.documents} />
             </Card>
 
+            <Card title="Check your details" hint="This is what the admin reviews. Tap Edit to change anything.">
+              <ReviewRow label="Business" value={[biz.business_name.trim(), normEmail(biz.business_email), biz.business_phone.trim()].filter(Boolean).join(" · ")} onEdit={() => openStep(0)} />
+              <ReviewRow
+                label="Location and hours"
+                value={[
+                  [loc.street.trim(), loc.barangay].filter(Boolean).join(", "),
+                  `${loc.days_from} to ${loc.days_to}, ${loc.open_time.slice(0, 5)} to ${loc.close_time.slice(0, 5)}`,
+                ].filter(Boolean).join(" · ")}
+                onEdit={() => openStep(1)}
+              />
+              <ReviewRow
+                label={`Services (${filledServices.length})`}
+                value={[filledServices.map((svc) => svc.repair_service.trim()).join(", "), deliveryLabels.join(", ")].filter(Boolean).join(" · ")}
+                onEdit={() => openStep(2)}
+              />
+              <ReviewRow
+                label="Payout and payment terms"
+                value={[
+                  accountNumber ? `${PAYOUT_LABELS[payment.payment_method]} ending ${accountNumber.slice(-4)}` : "",
+                  shopTermsLabel({ default_deposit_percent: payment.deposit_percent, accepts_cash: payment.accepts_cash ? 1 : 0 }),
+                ].filter(Boolean).join(" · ")}
+                onEdit={() => openStep(3)}
+                last
+              />
+            </Card>
+
             <Card title="Agreement">
               <ConsentCheckbox
                 checked={payment.terms && payment.privacy}
@@ -1047,10 +1354,17 @@ export default function BecomePartner() {
           </View>
         ) : null}
 
-        {step < STEPS.length - 1 ? (
-          <Button title="Continue" loading={busy} onPress={next} />
-        ) : (
-          <Button title="Submit registration" loading={busy} onPress={submit} />
+        <View className={`mt-2 ${isMobile ? "" : "flex-row justify-end"}`}>
+          <View style={isMobile ? undefined : { minWidth: 240 }}>
+            {step < STEPS.length - 1 ? (
+              <Button title={`Continue to ${STEPS[step + 1]}`} loading={busy} onPress={next} />
+            ) : (
+              <Button title="Submit application" loading={busy} onPress={submit} />
+            )}
+          </View>
+        </View>
+          </View>
+        </View>
         )}
 
         <View className="h-10" />

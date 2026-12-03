@@ -66,16 +66,20 @@ export const listConversations = async (req, res) => {
     }
 
     const userId = req.user.id;
+    // ?archived=1: the Archived list (since 2026-12-03). The SQL pieces
+    // chosen by it are fixed strings.
+    const archived = String(req.query?.archived ?? "") === "1";
 
     const rows = await query(
       `
       SELECT
         c.id,
         c.title,
-        c.updated_at
+        c.updated_at,
+        c.archived_at
       FROM ai_conversations c
-      WHERE c.user_id = ?
-      ORDER BY c.updated_at DESC
+      WHERE c.user_id = ? AND c.archived_at IS ${archived ? "NOT NULL" : "NULL"}
+      ORDER BY ${archived ? "c.archived_at" : "c.updated_at"} DESC
       LIMIT 50
       `,
       [userId]
@@ -149,7 +153,34 @@ export const getConversationMessages = async (req, res) => {
 };
 
 /* ==========================
+   ARCHIVE / RESTORE CONVERSATION (since 2026-12-03)
+   POST /api/ai/conversations/:id/archive
+   POST /api/ai/conversations/:id/restore
+   An archived chat leaves the main list but keeps every message; it can be
+   reopened, restored, or deleted for good from the Archived list.
+   updated_at is left alone (it means "last message").
+========================== */
+const setArchived = (archive) => async (req, res) => {
+  try {
+    const result = await query(
+      `UPDATE ai_conversations SET archived_at = ${archive ? "COALESCE(archived_at, NOW())" : "NULL"}
+        WHERE id = ? AND user_id = ?`,
+      [req.params.id, req.user.id]
+    );
+    if (result.affectedRows === 0) return res.status(404).json({ error: "Conversation not found" });
+    res.json({ success: true, archived: archive });
+  } catch (err) {
+    console.error(`${archive ? "Archive" : "Restore"} conversation error:`, err.code || err.message);
+    res.status(500).json({ error: archive ? "Couldn't archive this chat." : "Couldn't restore this chat." });
+  }
+};
+export const archiveConversation = setArchived(true);
+export const restoreConversation = setArchived(false);
+
+/* ==========================
    DELETE CONVERSATION
+   Only an archived chat can be deleted (from the Archived list), so a chat
+   is never lost by one tap in the main list.
 ========================== */
 export const deleteConversation = async (req, res) => {
   try {
@@ -159,11 +190,12 @@ export const deleteConversation = async (req, res) => {
     const found = await withTransaction(async (conn) => {
       // Make sure user owns this conversation
       const [[conv]] = await conn.query(
-        "SELECT id FROM ai_conversations WHERE id = ? AND user_id = ?",
+        "SELECT id, archived_at FROM ai_conversations WHERE id = ? AND user_id = ? FOR UPDATE",
         [id, userId]
       );
 
       if (!conv) return false;
+      if (!conv.archived_at) return "NOT_ARCHIVED";
 
       // Delete messages first (FK safety)
       await conn.query("DELETE FROM ai_messages WHERE conversation_id = ?", [id]);
@@ -176,6 +208,9 @@ export const deleteConversation = async (req, res) => {
 
     if (!found) {
       return res.status(404).json({ error: "Conversation not found" });
+    }
+    if (found === "NOT_ARCHIVED") {
+      return res.status(409).json({ error: "Archive this chat first. Archived chats can be deleted from the Archived list.", code: "NOT_ARCHIVED" });
     }
 
     res.json({ success: true });

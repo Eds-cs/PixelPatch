@@ -100,6 +100,9 @@ export default function BusinessRepairDetail() {
     isPartsNeeded: false,
     partName: "",
     partPrice: "",
+    // "Labour / custom work" (labor_fee): prices work no listed service covers.
+    laborNote: "",
+    laborAmount: "",
     depositPercent: "100",
     allowCash: false,
   });
@@ -262,6 +265,21 @@ export default function BusinessRepairDetail() {
   const canConfirmCash = balanceOpen && Boolean(due?.cash_allowed);
   const warrantyClaims = repair.warrantyClaims ?? [];
   const warrantyOf = repair.warrantyOf ?? null;
+
+  // The quotation form's total, as the server computes it
+  // (server/utils/quotationLines.js): services + parts + labour.
+  const quoteServicesTotal = serviceOptions
+    .filter((service) => Number(service.selected))
+    .reduce((sum, service) => sum + (Number(service.base_price) || 0), 0);
+  const quotePartsTotal =
+    quoteForm.isPartsNeeded && quoteForm.partName.trim() ? Number(quoteForm.partPrice) || 0 : 0;
+  const quoteLabor = Number(quoteForm.laborAmount) || 0;
+  const quoteTotal = quoteServicesTotal + quotePartsTotal + quoteLabor;
+  // A ₱0 quotation counts as paid the moment it's approved: only warranty repairs may be free.
+  const quoteProblem =
+    quoteTotal <= 0 && !warrantyOf
+      ? "This comes to ₱0. Add a part or a labour charge (or services before quoting). Only warranty repairs can be free."
+      : null;
   const claimWaiting = warrantyClaims.some((claim) => claim.status === "OPEN");
   // Pickup and drop-off bring the device to the shop; on-site repairs don't.
   // Mirrors the server rule in markDeviceReceived.
@@ -500,6 +518,14 @@ export default function BusinessRepairDetail() {
         </Text>
         {repair.services?.length ? (
           <Text className="mt-3 text-sm text-primary">{repair.services.join(", ")}</Text>
+        ) : !warrantyOf ? (
+          // The client chose "Something else / not sure" (app/request/[shopId].jsx).
+          <View className="mt-3 flex-row items-start gap-2 rounded-lg bg-amber-50 p-3">
+            <Ionicons name="help-circle-outline" size={18} color={COLORS.warning} />
+            <Text className="flex-1 text-sm leading-5 text-amber-900">
+              The client didn&apos;t find a matching service and chose &quot;Something else / not sure&quot;. Assess the device, then add services or parts to the quotation.
+            </Text>
+          </View>
         ) : null}
       </Section>
 
@@ -859,6 +885,7 @@ export default function BusinessRepairDetail() {
       </Modal>
 
       {/* ---------- Quotation ---------- */}
+      {/* Total = services on the request + parts + labour (the server checks the same). */}
       <Modal
         visible={quoteOpen}
         onClose={() => setQuoteOpen(false)}
@@ -870,7 +897,8 @@ export default function BusinessRepairDetail() {
             disabled={
               !quoteForm.estimatedCompletionTime.trim() ||
               parseDepositPercent(quoteForm.depositPercent) === null ||
-              Boolean(warrantyProblem(quoteForm.warranty))
+              Boolean(warrantyProblem(quoteForm.warranty)) ||
+              Boolean(quoteProblem)
             }
             onPress={async () => {
               setQuoteOpen(false);
@@ -884,6 +912,7 @@ export default function BusinessRepairDetail() {
                     estimatedCompletionTime: quoteForm.estimatedCompletionTime.trim(),
                     isPartsNeeded: quoteForm.isPartsNeeded,
                     parts,
+                    labor: { amount: quoteLabor, note: quoteForm.laborNote.trim() },
                     depositPercent: Number(quoteForm.depositPercent),
                     allowCash: shopAcceptsCash && quoteForm.allowCash,
                     warranty: warrantyPayload(quoteForm.warranty),
@@ -925,15 +954,58 @@ export default function BusinessRepairDetail() {
               placeholder="e.g. OLED panel"
             />
             <TextField
-              label="Part price" maxLength={10}
+              label="Part price (₱, whole pesos)" maxLength={7}
               value={quoteForm.partPrice}
-              onChangeText={(v) => setQuoteForm((f) => ({ ...f, partPrice: v }))}
+              onChangeText={(v) => setQuoteForm((f) => ({ ...f, partPrice: v.replace(/[^0-9]/g, "") }))}
               placeholder="0"
               keyboardType="numeric"
               inputMode="numeric"
             />
           </View>
         ) : null}
+
+        <View className="mt-2 border-t border-gray-100 pt-4">
+          <Text className="mb-1 text-sm font-semibold text-gray-900">Labour / custom work (optional)</Text>
+          <Text className="mb-3 text-xs leading-5 text-gray-500">
+            For work none of your services covers, such as diagnosis or board-level repair. Whole pesos.
+          </Text>
+          <View className={isMobile ? "" : "flex-row gap-3"}>
+            <View className={isMobile ? "" : "flex-1"}>
+              <TextField
+                label="Description"
+                maxLength={LIMITS.laborNote}
+                value={quoteForm.laborNote}
+                onChangeText={(v) => setQuoteForm((f) => ({ ...f, laborNote: v }))}
+                placeholder="e.g. Charging port repair"
+              />
+            </View>
+            <View style={isMobile ? undefined : { width: 160 }}>
+              <TextField
+                label="Amount (₱)"
+                maxLength={7}
+                value={quoteForm.laborAmount}
+                onChangeText={(v) => setQuoteForm((f) => ({ ...f, laborAmount: v.replace(/[^0-9]/g, "") }))}
+                placeholder="0"
+                keyboardType="number-pad"
+                inputMode="numeric"
+              />
+            </View>
+          </View>
+        </View>
+
+        {/* What the client will see as the total. */}
+        <View className={`mb-2 rounded-xl p-4 ${quoteProblem ? "border border-red-200 bg-red-50" : "bg-gray-50"}`}>
+          <View className="flex-row items-baseline justify-between">
+            <Text className="text-sm font-semibold text-gray-700">Total for the client</Text>
+            <Text className="text-xl font-bold text-gray-900">{`${PESO}${quoteTotal.toLocaleString()}`}</Text>
+          </View>
+          <Text className="mt-1 text-xs text-gray-500">
+            {`Services ${PESO}${quoteServicesTotal.toLocaleString()} · Parts ${PESO}${quotePartsTotal.toLocaleString()} · Labour ${PESO}${quoteLabor.toLocaleString()}`}
+          </Text>
+          {quoteProblem ? (
+            <Text accessibilityRole="alert" className="mt-2 text-sm text-red-700">{quoteProblem}</Text>
+          ) : null}
+        </View>
 
         <View className="mt-2 border-t border-gray-100 pt-4">
           <Text className="mb-1 text-sm font-semibold text-gray-900">Payment for this job</Text>

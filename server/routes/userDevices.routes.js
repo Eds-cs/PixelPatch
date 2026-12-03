@@ -79,13 +79,14 @@ router.post(
         JSON.stringify(device.specs),
         photo_url,
       ],
-      (err) => {
+      (err, result) => {
         if (err) {
           console.error("❌ ADD DEVICE:", err);
           return res.status(500).json({ message: "Failed to add device" });
         }
 
-        res.status(201).json({ message: "Device added" });
+        // The id lets Request a repair select the device it just added.
+        res.status(201).json({ message: "Device added", id: result.insertId });
       }
     );
   }

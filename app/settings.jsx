@@ -1,7 +1,7 @@
 // app/settings.jsx
 // There is no settings endpoint on the server, so this shows account and build
 // information and the actions that do exist (sign out, manage data).
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { confirmSignOut } from "../lib/confirm";
 import { Stack, useRouter } from "expo-router";
 import BackButton from "../components/BackButton";
@@ -10,7 +10,6 @@ import { Ionicons } from "@expo/vector-icons";
 
 import Button from "../components/Button";
 import { useAuth } from "../lib/auth";
-import { API_URL } from "../lib/api";
 import { COLORS } from "../constants/theme";
 
 function Row({ icon, label, value }) {
@@ -78,9 +77,8 @@ export default function Settings() {
 
       <Text className="mb-2 text-sm font-bold uppercase tracking-wide text-gray-500">App</Text>
       <View className="mb-6 overflow-hidden rounded-xl border border-gray-200 bg-white">
+        {/* Only the version: platform and server address were developer details. */}
         <Row icon="pricetag-outline" label="Version" value={version} />
-        <Row icon="phone-portrait-outline" label="Platform" value={Platform.OS} />
-        <Row icon="server-outline" label="API" value={API_URL} />
       </View>
 
       <Button title="Sign out" variant="outline" onPress={confirmLogout} />
