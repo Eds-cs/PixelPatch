@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import Button from "../../components/Button";
 import { useAuth } from "../../lib/auth";
-import { confirmAction } from "../../lib/confirm";
+import { confirmSignOut } from "../../lib/confirm";
 import { useResponsive } from "../../lib/useResponsive";
 import { COLORS } from "../../constants/theme";
 
@@ -49,7 +49,7 @@ export default function AdminAccount() {
       <Button
         title="Sign out"
         variant="outline"
-        onPress={() => confirmAction("Sign out", "Sign out of PixelPatch?", logout, { confirmLabel: "Sign out" })}
+        onPress={() => confirmSignOut(logout)}
       />
       <View className="h-8" />
     </ScrollView>

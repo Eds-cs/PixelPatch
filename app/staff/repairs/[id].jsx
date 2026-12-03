@@ -8,6 +8,7 @@ import { useState } from "react";
 import { ActivityIndicator, Linking, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
+import BackButton from "../../../components/BackButton";
 import Button from "../../../components/Button";
 import { RepairRow as Row, RepairSection as Section, RepairStatusBadge, formatRepairDate } from "../../../components/RepairSummary";
 import api from "../../../lib/api";
@@ -34,10 +35,12 @@ export default function StaffRepair() {
   }
   if (error || !repair) {
     return (
-      <View className="flex-1 items-center justify-center bg-gray-50 p-6">
+      <View className="flex-1 bg-gray-50" style={{ paddingVertical: 16, paddingHorizontal: horizontalPadding }}>
         <Stack.Screen options={{ title: `Repair #${id}` }} />
-        <Text className="text-center text-sm text-gray-500">{error || "Repair not found."}</Text>
-        <View className="mt-4"><Button title="Back to my repairs" variant="outline" onPress={() => router.push("/staff/repairs")} /></View>
+        <BackButton fallback="/staff/repairs" />
+        <View className="flex-1 items-center justify-center p-6">
+          <Text className="text-center text-sm text-gray-500">{error || "Repair not found."}</Text>
+        </View>
       </View>
     );
   }
@@ -47,7 +50,7 @@ export default function StaffRepair() {
   const peso = (value) => `₱${Number(value || 0).toLocaleString()}`;
 
   const confirmCash = () => confirmAction(
-    "Confirm cash payment",
+    "Confirm cash payment?",
     `Confirm that you received ${peso(balance)} in cash from the client. Only confirm cash you have in hand.`,
     async () => {
       setBusy("cash");
@@ -72,7 +75,7 @@ export default function StaffRepair() {
       await api.post(`/staff/repairs/${id}/balance/request`);
       setActionError(null);
       await refresh();
-      notify("Done", "The client has been asked to pay the balance.");
+      notify("Done", "The client has been asked to pay the balance.", { tone: "success" });
     } catch (e) {
       setActionError(e.message || "Couldn't ask the client to pay.");
     } finally {
@@ -81,7 +84,7 @@ export default function StaffRepair() {
   };
 
   const run = (action, label) => confirmAction(
-    label,
+    `${label}?`,
     action === "start"
       ? "The client will see that work on their device has started."
       : "The client will see the repair as completed and can then leave a review.",
@@ -107,6 +110,7 @@ export default function StaffRepair() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.primary} />}
     >
       <Stack.Screen options={{ title: `Repair #${repair.id}` }} />
+      <BackButton fallback="/staff/repairs" />
       <View className="mb-4 flex-row flex-wrap items-start justify-between gap-3">
         <View style={{ flex: 1, minWidth: 200 }}>
           <Text accessibilityRole="header" className="text-2xl font-bold text-gray-900">Repair #{repair.id}</Text>

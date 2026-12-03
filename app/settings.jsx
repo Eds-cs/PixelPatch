@@ -1,8 +1,10 @@
 // app/settings.jsx
 // There is no settings endpoint on the server, so this shows account and build
 // information and the actions that do exist (sign out, manage data).
-import { Alert, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { confirmSignOut } from "../lib/confirm";
 import { Stack, useRouter } from "expo-router";
+import BackButton from "../components/BackButton";
 import Constants from "expo-constants";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -42,16 +44,7 @@ export default function Settings() {
   const { user, logout, isAdmin } = useAuth();
   const router = useRouter();
 
-  const confirmLogout = () => {
-    if (Platform.OS === "web") {
-      if (window.confirm("Sign out of PixelPatch?")) logout();
-      return;
-    }
-    Alert.alert("Sign out", "Sign out of PixelPatch?", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: logout },
-    ]);
-  };
+  const confirmLogout = () => confirmSignOut(logout);
 
   const version = Constants.expoConfig?.version ?? "1.0.0";
 
@@ -60,7 +53,9 @@ export default function Settings() {
       className="flex-1 bg-gray-50"
       contentContainerStyle={{ padding: 16, maxWidth: 720, width: "100%", alignSelf: "center" }}
     >
-      <Stack.Screen options={{ title: "Settings", headerShown: true }} />
+      <Stack.Screen options={{ title: "Settings" }} />
+      <BackButton fallback="/profile" />
+      <Text accessibilityRole="header" className="mb-5 text-2xl font-bold text-gray-900">Settings</Text>
 
       <Text className="mb-2 text-sm font-bold uppercase tracking-wide text-gray-500">Account</Text>
       <View className="mb-6 overflow-hidden rounded-xl border border-gray-200 bg-white">

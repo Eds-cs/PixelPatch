@@ -1,4 +1,5 @@
-import { Alert, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { confirmSignOut } from "../../lib/confirm";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -39,17 +40,7 @@ export default function Profile() {
   // becomes a business and the portal opens.
   const shopPending = Boolean(myShop.data?.success) && !isBusiness && myShop.data?.isVerified === false;
 
-  const confirmLogout = () => {
-    // Alert has no web implementation in react-native-web.
-    if (Platform.OS === "web") {
-      if (window.confirm("Sign out of PixelPatch?")) logout();
-      return;
-    }
-    Alert.alert("Sign out", "Sign out of PixelPatch?", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: logout },
-    ]);
-  };
+  const confirmLogout = () => confirmSignOut(logout);
 
   const fullName = [user?.first_name, user?.middle_name, user?.last_name]
     .filter(Boolean)

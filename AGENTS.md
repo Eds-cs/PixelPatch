@@ -1808,6 +1808,23 @@ Server code lives in `server/utils/ai/`:
   reply (to Chavacano) is rewritten in Tagalog.
 * `limits.js`: 20 messages per 10 minutes and 100 a day per user, counted in
   `ai_usage` (deleting chats doesn't reset it). Token use is logged there.
+  Since 2026-12-03 (abuse protection):
+  - `reserveMessage` checks the limits AND records the message (`PENDING`)
+    in one transaction, holding a lock on the account's `users` row, so a
+    burst of parallel requests can't all pass. Never split it back into a
+    separate check and insert.
+  - **One message at a time** per account: refused (`AI_BUSY`) while a
+    `PENDING` message under 3 minutes old exists.
+  - **PixelPatch-wide daily cap**: `AI_GLOBAL_DAILY_LIMIT` messages for all
+    accounts together (default 3000; `AI_PAUSED` until midnight). A ceiling on
+    cost from many accounts; it can go a few over at a busy moment. Uses the
+    `ai_usage_time` index (`server/sql/2026-12-03_ai_usage_daily_index.sql`).
+  - **Per network address** (`aiIpBurstLimiter`, `aiIpDailyLimiter` in
+    `middleware/rateLimits.js`): 60 answered messages per 10 minutes and 400
+    a day per IP. Refused or failed requests don't count. Generous because
+    mobile networks share addresses. Behind a reverse proxy, `TRUST_PROXY`
+    must be set or every visitor shares one IP.
+  Also set a monthly budget on the OpenAI project itself as the last backstop.
 
 When the model calls `find_shops`, its reply comes in the tool's
 `message_to_user` and the server looks the shops up itself. The model never
@@ -1821,14 +1838,27 @@ repair pre-fills `/request/[shopId]` (`issue`, `serviceId`, `deviceType`).
 Endpoints (all `authRequired`, owner-only):
 
 * `POST /ai/analyze { text, conversation_id? }`: max 2000 characters.
-  `429 { code: "AI_RATE_LIMIT" }`, or `429 { code: "AI_DAILY_LIMIT", shops,
-  handoff }` (the app shows a pop-up with those shops and a Home button).
+  `429 { code: "AI_RATE_LIMIT" | "AI_BUSY" | "AI_IP_LIMIT" }` (the message
+  goes back into the box with the reason), or `429 { code: "AI_DAILY_LIMIT" |
+  "AI_PAUSED", shops, handoff }` (the app shows a pop-up with those shops and
+  a Home button).
   OpenAI failures: `503 { code: "AI_UNAVAILABLE" }` with a friendly message.
 * `POST /ai/shops { conversation_id? }`: shops for "Talk to a shop instead",
   without calling OpenAI.
 * `PUT /ai/messages/:id/feedback { feedback: "UP" | "DOWN" | null }`.
 * `/ai/conversations` (list, messages, rename, delete). Delete removes the
   messages from the database.
+
+**Chat titles (since 2026-12-03).** A chat is named after what the user asked
+(`titleFromMessage` in `server/utils/ai/chatTitle.js`): greetings and filler
+("Hi po, can you help me with ...") are dropped, personal details removed with
+`redactPersonalInfo`, at most 50 characters. A greeting alone leaves "New
+chat" until a later message says what's wrong. Never use a database id in a
+title: the old `Chat #<id>` numbers were shared by every account. The list
+endpoint renames old `Chat #N` / "New chat" titles once; a title the user
+chose is never replaced. The app's assistant screen is keyed by the signed-in
+account, so another account on the same device starts fresh. After changing
+it, run `npm --prefix server run ai:title-test` (no external calls).
 
 After changing the prompt or guards, run `npm --prefix server run ai:test`
 (`server/scripts/aiPromptTest.js`; calls OpenAI, about a cent per run) and
@@ -1937,6 +1967,8 @@ GOOGLE_CLIENT_IDS
 
 OPENAI_API_KEY
 OPENAI_MODEL        (optional, default gpt-4o-mini)
+AI_GLOBAL_DAILY_LIMIT (optional, default 3000: assistant messages per day for all accounts)
+TRUST_PROXY         (set behind a reverse proxy, so per-IP limits see the visitor's address)
 
 EMAIL_USER
 EMAIL_PASS

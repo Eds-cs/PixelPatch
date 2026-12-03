@@ -151,9 +151,18 @@ export default function Employees() {
         setBusy(false);
       }
     };
-    if (action !== "remove") { void run(); return; }
+    if (action === "invite") { void run(); return; }
+    if (action === "cancel") {
+      confirmAction(
+        "Cancel this invite?",
+        `${nameOf(employee)} won't be able to accept it. You can send a new invite later.`,
+        run,
+        { confirmLabel: "Cancel invite", cancelLabel: "Keep invite", destructive: true }
+      );
+      return;
+    }
     confirmAction(
-      "Remove sign-in access",
+      "Remove sign-in access?",
       `${nameOf(employee)} won't be able to open the staff portal any more, and the chats you handed them come back to you. Their unfinished repairs stay under their name so you can finish them.`,
       run,
       { confirmLabel: "Remove access", destructive: true }
@@ -217,7 +226,7 @@ export default function Employees() {
     };
     if (!deactivating) { void run(); return; }
     confirmAction(
-      "Deactivate employee",
+      "Deactivate this employee?",
       `${nameOf(employee)} will no longer be offered for repair assignment, and their sign-in access ends. You can reactivate them later.`,
       run,
       { confirmLabel: "Deactivate", destructive: true }

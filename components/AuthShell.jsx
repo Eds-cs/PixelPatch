@@ -1,10 +1,11 @@
 // components/AuthShell.jsx
 // The frame for sign-in, sign-up and "Finish setting up": the whole screen on
 // phones, a centered card on tablets and desktops (lib/useResponsive.js).
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
+import BackButton from "./BackButton";
 import { useResponsive } from "../lib/useResponsive";
 import { COLORS } from "../constants/theme";
 
@@ -42,10 +43,12 @@ export function AreaBadge() {
 }
 
 /**
- * `onBack`: shows a back arrow at the top left.
+ * Back (components/BackButton.jsx) at the top left: `onBack` goes to the
+ * previous step of the flow; without it, `backFallback` leaves the flow
+ * (going back, or to that address when there's nothing to go back to).
  * `progress`: { step, total } for a progress bar under it.
  */
-export default function AuthShell({ children, onBack, backLabel = "Back", progress }) {
+export default function AuthShell({ children, onBack, backFallback, progress }) {
   const { isMobile } = useResponsive();
   return (
     <SafeAreaView className={`flex-1 ${isMobile ? "bg-white" : "bg-gray-50"}`}>
@@ -63,18 +66,8 @@ export default function AuthShell({ children, onBack, backLabel = "Back", progre
               isMobile ? "" : "rounded-2xl border border-gray-200 bg-white p-8"
             }`}
           >
+            {onBack || backFallback ? <BackButton onPress={onBack} fallback={backFallback} className="mb-3" /> : null}
             <View className="mb-6 min-h-10 flex-row items-center">
-              {onBack ? (
-                <Pressable
-                  onPress={onBack}
-                  accessibilityRole="button"
-                  accessibilityLabel={backLabel}
-                  hitSlop={8}
-                  className="-ml-2 mr-2 h-10 w-10 items-center justify-center rounded-full active:bg-gray-100"
-                >
-                  <Ionicons name="arrow-back" size={22} color={COLORS.text} />
-                </Pressable>
-              ) : null}
               <Brand />
             </View>
             {progress ? (

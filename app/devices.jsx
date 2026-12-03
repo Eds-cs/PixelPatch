@@ -9,6 +9,7 @@ import { useState } from "react";
 import { LIMITS } from "../lib/inputLimits";
 import { Image, Pressable, Text, View } from "react-native";
 import { Stack } from "expo-router";
+import BackButton from "../components/BackButton";
 import { Ionicons } from "@expo/vector-icons";
 
 import AsyncList from "../components/AsyncList";
@@ -159,7 +160,7 @@ export default function Devices() {
   const remove = () => {
     const device = editing;
     confirmAction(
-      "Delete device",
+      "Delete this device?",
       `Delete "${device.name}"? This can't be undone.`,
       async () => {
         setBusy(true);
@@ -174,7 +175,7 @@ export default function Devices() {
           setBusy(false);
         }
       },
-      { confirmLabel: "Delete", destructive: true }
+      { confirmLabel: "Delete device", destructive: true }
     );
   };
 
@@ -183,7 +184,7 @@ export default function Devices() {
 
   return (
     <View className="flex-1 bg-gray-50">
-      <Stack.Screen options={{ title: "My devices", headerShown: true }} />
+      <Stack.Screen options={{ title: "My devices" }} />
 
       <AsyncList
         loading={loading}
@@ -195,6 +196,8 @@ export default function Devices() {
         emptyText="No devices yet. Add the one you need repaired."
         ListHeaderComponent={
           <View className="mb-4">
+            <BackButton fallback="/profile" />
+            <Text accessibilityRole="header" className="mb-4 text-2xl font-bold text-gray-900">My devices</Text>
             <Button title="Add device" onPress={openNew} />
             {data?.length ? (
               <Text className="mt-3 text-xs text-gray-500">Tap a device to edit or delete it.</Text>

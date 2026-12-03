@@ -16,8 +16,7 @@ import { COLORS } from "../constants/theme";
 import WebHeader from "../components/WebHeader";
 import StaffInviteBanner from "../components/StaffInviteBanner";
 import { StaffProvider, useStaff } from "../lib/staff";
-
-import { SHOW_BACK_BUTTONS } from "../lib/navigation";
+import DialogHost from "../components/DialogHost";
 
 // Google sign-in on the web opens a pop-up that comes back to this app. This
 // passes the result to the window that opened it and closes the pop-up;
@@ -61,10 +60,6 @@ const COMPLETE_PROFILE = "complete-profile";
 // Anyone may delete their account without finishing these first.
 const NO_ADDRESS_ALLOWED = ["addresses", COMPLETE_PROFILE, "settings", "delete-account", "help", "about", "terms", "privacy"];
 const PROFILE_NOT_NEEDED = [COMPLETE_PROFILE, "settings", "delete-account", "help", "about", "terms", "privacy"];
-
-// Websites have the browser's back button: title bars keep their title but
-// drop the back arrow there (lib/navigation.js). Phones keep the default arrow.
-const WEB_HEADER_OPTIONS = SHOW_BACK_BUTTONS ? {} : { headerBackVisible: false, headerLeft: () => null };
 
 function homeFor({ isAdmin, isBusiness }) {
   if (isAdmin) return "/admin/dashboard";
@@ -138,7 +133,8 @@ function RootNavigator() {
       {isLoggedIn && !inAuthGroup ? <StaffInviteBanner /> : null}
       {/* Rendered unconditionally — the root layout must present a navigator on
           its first render, so the loading state is an overlay, never a swap. */}
-      <Stack screenOptions={{ headerShown: false, ...WEB_HEADER_OPTIONS }}>
+      {/* No stack title bars: screens put components/BackButton.jsx at the top. */}
+      <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="business" />
@@ -154,6 +150,9 @@ function RootNavigator() {
           <ActivityIndicator size="large" color={COLORS.primary} />
         </View>
       ) : null}
+
+      {/* Confirmations and notices from lib/confirm.js. */}
+      <DialogHost />
     </View>
   );
 }

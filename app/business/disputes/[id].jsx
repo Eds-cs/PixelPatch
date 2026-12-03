@@ -5,8 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import { LIMITS } from "../../../lib/inputLimits";
 import {
   ActivityIndicator,
-  Alert,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,7 +12,6 @@ import {
   View,
 } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 
 import Button from "../../../components/Button";
 import TextField from "../../../components/TextField";
@@ -23,17 +20,13 @@ import api from "../../../lib/api";
 import { COLORS } from "../../../constants/theme";
 import { useResponsive } from "../../../lib/useResponsive";
 import { DisputeStatusBadge, formatDisputeDate, resolutionLabel } from "../../../components/DisputeSummary";
+import BackButton from "../../../components/BackButton";
+import { notify } from "../../../lib/confirm";
 
-import { SHOW_BACK_BUTTONS } from "../../../lib/navigation";
 const RESOLUTIONS = [
   { key: "REFUND", label: "Refund", hint: "Return the amount paid to the client." },
   { key: "RESERVICE", label: "Re-service", hint: "Redo the repair at no extra cost." },
 ];
-
-const notify = (title, message) => {
-  if (Platform.OS === "web") window.alert(`${title}\n\n${message}`);
-  else Alert.alert(title, message);
-};
 
 function Section({ title, children }) {
   return (
@@ -103,7 +96,7 @@ export default function BusinessDisputeDetail() {
       });
       setOpen(false);
       await load(true);
-      notify("Sent", "Your proposed resolution was sent to the client.");
+      notify("Proposal sent", "Your proposed resolution was sent to the client.", { tone: "success" });
       setResponse("");
     } catch (e) {
       setProposalError(e.message || "Couldn't send the proposal. Please try again.");
@@ -146,12 +139,7 @@ export default function BusinessDisputeDetail() {
     >
       <Stack.Screen options={{ title: `Dispute #${id}` }} />
 
-      {SHOW_BACK_BUTTONS ? (
-        <Pressable onPress={() => router.push("/business/disputes")} accessibilityRole="button" className="mb-3 min-h-11 flex-row items-center gap-2 self-start">
-          <Ionicons name="arrow-back-outline" size={18} color={COLORS.primary} />
-          <Text className="text-sm font-semibold text-primary">Back to dispute inbox</Text>
-        </Pressable>
-      ) : null}
+      <BackButton fallback="/business/disputes" />
       <View className="mb-4 rounded-2xl border border-gray-200 bg-white p-5">
         <View className="flex-row flex-wrap items-start justify-between gap-3">
           <View className="flex-1">

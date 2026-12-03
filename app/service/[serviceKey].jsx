@@ -14,7 +14,7 @@ import { useResponsive } from "../../lib/useResponsive";
 import { formatAddress } from "../../lib/format";
 import { COLORS } from "../../constants/theme";
 
-import { SHOW_BACK_BUTTONS } from "../../lib/navigation";
+import BackButton from "../../components/BackButton";
 export default function ServiceDetail() {
   const { serviceKey } = useLocalSearchParams();
   const router = useRouter();
@@ -27,11 +27,13 @@ export default function ServiceDetail() {
   if (loading) return <View className="flex-1 items-center justify-center bg-gray-50"><ActivityIndicator size="large" color={COLORS.primary} /></View>;
   if (error || !data?.service) {
     return (
-      <View className="flex-1 items-center justify-center bg-gray-50 p-6">
-        <Stack.Screen options={{ title: "Service", headerShown: false }} />
-        <Text className="mb-4 text-center text-sm text-gray-500">{error || "Service not found."}</Text>
-        <Button title="Try again" onPress={refresh} loading={refreshing} />
-        <Button title="Back to services" variant="ghost" className="mt-2" onPress={() => router.push("/services")} />
+      <View className="flex-1 bg-gray-50" style={{ paddingVertical: 16, paddingHorizontal: horizontalPadding }}>
+        <Stack.Screen options={{ title: "Service" }} />
+        <BackButton fallback="/services" />
+        <View className="flex-1 items-center justify-center p-6">
+          <Text className="mb-4 text-center text-sm text-gray-500">{error || "Service not found."}</Text>
+          <Button title="Try again" onPress={refresh} loading={refreshing} />
+        </View>
       </View>
     );
   }
@@ -56,14 +58,8 @@ export default function ServiceDetail() {
       keyboardDismissMode="on-drag"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.primary} />}
     >
-      {/* The in-page "Back to services" link replaces the stack header. */}
-      <Stack.Screen options={{ title: service.name || "Service", headerShown: false }} />
-      {SHOW_BACK_BUTTONS ? (
-        <Pressable onPress={() => router.push("/services")} accessibilityRole="button" className="mb-3 min-h-11 flex-row items-center gap-2 self-start">
-          <Ionicons name="arrow-back-outline" size={18} color={COLORS.primary} />
-          <Text className="text-sm font-semibold text-primary">Back to services</Text>
-        </Pressable>
-      ) : null}
+      <Stack.Screen options={{ title: service.name || "Service" }} />
+      <BackButton fallback="/services" />
 
       <View className={`mb-6 gap-5 rounded-2xl border border-gray-200 bg-white p-5 ${isDesktop ? "flex-row items-center" : ""}`}>
         <View style={isDesktop ? { flex: 2, minWidth: 0 } : undefined}>

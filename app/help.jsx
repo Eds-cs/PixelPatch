@@ -1,6 +1,7 @@
 // app/help.jsx — describes the flow the app actually implements.
 import { ScrollView, Text, View } from "react-native";
 import { Stack, useRouter } from "expo-router";
+import BackButton from "../components/BackButton";
 import { Ionicons } from "@expo/vector-icons";
 
 import Button from "../components/Button";
@@ -61,7 +62,8 @@ export default function Help() {
       className="flex-1 bg-gray-50"
       contentContainerStyle={{ padding: 16, maxWidth: 720, width: "100%", alignSelf: "center" }}
     >
-      <Stack.Screen options={{ title: "Help centre", headerShown: true }} />
+      <Stack.Screen options={{ title: "Help centre" }} />
+      <BackButton fallback="/" />
 
       <Text className="mb-1 text-xl font-bold text-gray-900">How PixelPatch works</Text>
       <Text className="mb-5 text-sm text-gray-500">

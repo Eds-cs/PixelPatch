@@ -2,7 +2,8 @@
 // Payment options: PUT /api/business/shop/payment-terms (lib/paymentTerms.js).
 // Usual warranty: PUT /api/business/shop/warranty (lib/warranty.js).
 import { useState } from "react";
-import { ActivityIndicator, Alert, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
+import { confirmSignOut } from "../../lib/confirm";
 import { Ionicons } from "@expo/vector-icons";
 
 import Button from "../../components/Button";
@@ -143,16 +144,7 @@ export default function BusinessProfile() {
     (d) => d.shop ?? null
   );
 
-  const confirmLogout = () => {
-    if (Platform.OS === "web") {
-      if (window.confirm("Sign out of PixelPatch?")) logout();
-      return;
-    }
-    Alert.alert("Sign out", "Sign out of PixelPatch?", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: logout },
-    ]);
-  };
+  const confirmLogout = () => confirmSignOut(logout);
 
   if (shopLoading || loading) {
     return (

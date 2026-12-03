@@ -11,6 +11,7 @@ import Modal from "../components/Modal";
 import { AssistantShopList, useShopHandoff } from "../components/AssistantShops";
 import api from "../lib/api";
 import { useFetch } from "../lib/useFetch";
+import { useAuth } from "../lib/auth";
 import { useResponsive } from "../lib/useResponsive";
 import { chatDate } from "../lib/chat";
 import { confirmAction } from "../lib/confirm";
@@ -106,7 +107,8 @@ function ReplyText({ text }) {
 
 // Matches the server's limit in aiHistoryController.renameConversation.
 const TITLE_MAX = 50;
-const titleOf = (item) => item.title || `Conversation #${item.id}`;
+// Titles come from the server (named after what was asked); never a database id.
+const titleOf = (item) => item.title || "New chat";
 
 // Rename/delete appear on hover only where a mouse can hover. Touch screens
 // (phones, tablets, touch laptops) have no hover, so there they stay visible.
@@ -299,7 +301,15 @@ function HistoryPanel({ conversations, loading, error, refreshing, onRefresh, ac
   );
 }
 
+// Everything on this screen (history list, open chat, draft) belongs to the
+// signed-in account: a different account gets a fresh screen, so one person's
+// chats never show for the next person on the same phone or browser.
 export default function Assistant() {
+  const { user } = useAuth();
+  return <AssistantScreen key={user?.id ?? "signed-out"} />;
+}
+
+function AssistantScreen() {
   const router = useRouter();
   const { isMobile, isDesktop, horizontalPadding } = useResponsive();
   const history = useFetch("/ai/conversations", (data) => Array.isArray(data) ? data : []);
@@ -369,14 +379,17 @@ export default function Assistant() {
       if (!mounted.current) return;
       const code = e.response?.data?.code;
       // Limits: nothing was sent, so the message goes back into the box.
-      if (code === "AI_DAILY_LIMIT") {
+      // AI_PAUSED: PixelPatch's daily total for everyone is used up.
+      if (code === "AI_DAILY_LIMIT" || code === "AI_PAUSED") {
         dropPending();
         setDraft((current) => current || body);
         const data = e.response.data;
-        setShopSheet({ kind: "limit", limit: data.limit, shops: Array.isArray(data.shops) ? data.shops : [], handoff: data.handoff ?? null });
+        setShopSheet({ kind: code === "AI_PAUSED" ? "paused" : "limit", limit: data.limit, shops: Array.isArray(data.shops) ? data.shops : [], handoff: data.handoff ?? null });
         return;
       }
-      if (code === "AI_RATE_LIMIT") {
+      // Too many too fast, the last message still being answered (e.g. sent
+      // from another tab), or too many from this network.
+      if (code === "AI_RATE_LIMIT" || code === "AI_BUSY" || code === "AI_IP_LIMIT") {
         dropPending();
         setDraft((current) => current || body);
         setError(e.message);
@@ -465,8 +478,8 @@ export default function Assistant() {
   const deleteConversation = (item) => {
     if (busy.current) return;
     confirmAction(
-      "Delete conversation",
-      `Delete "${item.title || `Conversation #${item.id}`}"? Its messages will be removed for good.`,
+      "Delete this conversation?",
+      `"${titleOf(item)}" and its messages will be removed for good.`,
       async () => {
         setError(null);
         try {
@@ -481,7 +494,7 @@ export default function Assistant() {
           setError(e.message || "Couldn't delete that conversation.");
         }
       },
-      { confirmLabel: "Delete", destructive: true }
+      { confirmLabel: "Delete conversation", destructive: true }
     );
   };
 
@@ -666,19 +679,21 @@ export default function Assistant() {
       <Modal
         visible={Boolean(shopSheet)}
         onClose={closeShopSheet}
-        title={shopSheet?.kind === "limit" ? "Today's free messages are used up" : "Talk to a shop"}
-        footer={shopSheet?.kind === "limit" ? (
+        title={shopSheet?.kind === "limit" ? "Today's free messages are used up" : shopSheet?.kind === "paused" ? "The assistant is taking a break" : "Talk to a shop"}
+        footer={shopSheet?.kind === "limit" || shopSheet?.kind === "paused" ? (
           <View className="flex-row flex-wrap gap-2">
             <View className="flex-1" style={{ minWidth: 140 }}><Button title="Go to Home" onPress={() => { closeShopSheet(); router.replace("/"); }} /></View>
             <View className="flex-1" style={{ minWidth: 140 }}><Button title="Browse services" variant="outline" onPress={() => { closeShopSheet(); router.push("/services"); }} /></View>
           </View>
         ) : null}
       >
-        {shopSheet?.kind === "limit" ? (
+        {shopSheet?.kind === "limit" || shopSheet?.kind === "paused" ? (
           <View className="mb-4 flex-row items-start gap-3 rounded-xl bg-amber-50 p-3">
             <Ionicons name="time-outline" size={20} color="#b45309" />
             <Text className="flex-1 text-sm leading-5 text-amber-900">
-              You&apos;ve used all {shopSheet.limit || 100} free assistant messages for today. You can chat with the assistant again tomorrow. Your message is still in the box.{"\n\n"}Meanwhile, a real technician can help:{shopSheet.shops?.length ? " these shops match your chat." : ""}
+              {shopSheet.kind === "paused"
+                ? "The assistant has answered as many messages as it can today, for everyone."
+                : `You've used all ${shopSheet.limit || 100} free assistant messages for today.`} You can chat with the assistant again tomorrow. Your message is still in the box.{"\n\n"}Meanwhile, a real technician can help:{shopSheet.shops?.length ? " these shops match your chat." : ""}
             </Text>
           </View>
         ) : (

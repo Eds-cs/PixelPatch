@@ -9,6 +9,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import Button from "./Button";
 import api from "../lib/api";
+import { confirmAction } from "../lib/confirm";
 import { useStaff } from "../lib/staff";
 import { useResponsive } from "../lib/useResponsive";
 import { COLORS } from "../constants/theme";
@@ -59,7 +60,14 @@ export default function StaffInviteBanner() {
               <Button title="Accept" loading={busy === `${invite.id}:accept`} disabled={Boolean(busy)} onPress={() => answer("accept")} />
             </View>
             <View style={{ minWidth: 120, flexGrow: isMobile ? 1 : 0 }}>
-              <Button title="Decline" variant="outline" loading={busy === `${invite.id}:decline`} disabled={Boolean(busy)} onPress={() => answer("decline")} />
+              <Button title="Decline" variant="outline" loading={busy === `${invite.id}:decline`} disabled={Boolean(busy)} onPress={() =>
+                  confirmAction(
+                    `Decline ${invite.shop_name}'s invite?`,
+                    "The shop would need to invite you again for you to join.",
+                    () => answer("decline"),
+                    { confirmLabel: "Decline invite", cancelLabel: "Keep invite", destructive: true }
+                  )
+                } />
             </View>
           </View>
         </View>

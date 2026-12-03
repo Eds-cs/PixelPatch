@@ -21,6 +21,7 @@ import {
   View,
 } from "react-native";
 import { Stack, useRouter } from "expo-router";
+import BackButton from "../components/BackButton";
 import { Ionicons } from "@expo/vector-icons";
 
 import Button from "../components/Button";
@@ -468,7 +469,7 @@ export default function BecomePartner() {
   if (myShop.loading) {
     return (
       <View className="flex-1 items-center justify-center bg-gray-50">
-        <Stack.Screen options={{ title: "Become a partner", headerShown: true }} />
+        <Stack.Screen options={{ title: "Become a partner" }} />
         <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
@@ -481,7 +482,8 @@ export default function BecomePartner() {
         className="flex-1 bg-gray-50"
         contentContainerStyle={{ padding: 16, maxWidth: 720, width: "100%", alignSelf: "center" }}
       >
-        <Stack.Screen options={{ title: "Become a partner", headerShown: true }} />
+        <Stack.Screen options={{ title: "Become a partner" }} />
+        <BackButton fallback="/profile" />
         <View className="items-center rounded-xl border border-gray-200 bg-white p-6">
           <View
             className={`mb-4 h-16 w-16 items-center justify-center rounded-full ${
@@ -514,7 +516,6 @@ export default function BecomePartner() {
             ) : (
               <Button title={approved ? "Open business portal" : "Check status"} loading={checking} onPress={checkStatus} />
             )}
-            <Button title="Back to home" variant="outline" onPress={() => router.replace("/")} />
           </View>
         </View>
       </ScrollView>
@@ -531,7 +532,10 @@ export default function BecomePartner() {
         contentContainerStyle={{ padding: 16, maxWidth: 720, width: "100%", alignSelf: "center" }}
         keyboardShouldPersistTaps="handled"
       >
-        <Stack.Screen options={{ title: "Become a partner", headerShown: true }} />
+        <Stack.Screen options={{ title: "Become a partner" }} />
+        {/* Back goes to the previous step; on the first step it leaves the form. */}
+        <BackButton fallback="/profile" onPress={step > 0 ? back : undefined} disabled={busy} />
+        <Text accessibilityRole="header" className="mb-5 text-2xl font-bold text-gray-900">Become a partner</Text>
 
         {/* Step indicator */}
         <View className="mb-5 flex-row items-center">
@@ -1043,20 +1047,11 @@ export default function BecomePartner() {
           </View>
         ) : null}
 
-        <View className="flex-row gap-3">
-          {step > 0 ? (
-            <View className="flex-1">
-              <Button title="Back" variant="outline" onPress={back} disabled={busy} />
-            </View>
-          ) : null}
-          <View className="flex-1">
-            {step < STEPS.length - 1 ? (
-              <Button title="Continue" loading={busy} onPress={next} />
-            ) : (
-              <Button title="Submit registration" loading={busy} onPress={submit} />
-            )}
-          </View>
-        </View>
+        {step < STEPS.length - 1 ? (
+          <Button title="Continue" loading={busy} onPress={next} />
+        ) : (
+          <Button title="Submit registration" loading={busy} onPress={submit} />
+        )}
 
         <View className="h-10" />
       </ScrollView>

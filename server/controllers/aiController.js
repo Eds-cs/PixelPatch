@@ -11,9 +11,10 @@ import db from "../config/db.js";
 import { withTransaction } from "../utils/transaction.js";
 import { runAssistant, AI_MODEL, MAX_MESSAGE_LENGTH } from "../utils/ai/assistant.js";
 import { findShops, guessFromText } from "../utils/ai/findShops.js";
-import { checkLimits, startUsage, finishUsage, DAILY_LIMIT, WINDOW_LIMIT, WINDOW_MINUTES } from "../utils/ai/limits.js";
+import { reserveMessage, finishUsage, DAILY_LIMIT, WINDOW_LIMIT, WINDOW_MINUTES } from "../utils/ai/limits.js";
 import { UNAVAILABLE_MESSAGE } from "../utils/ai/prompt.js";
 import { redactPersonalInfo } from "../utils/ai/redact.js";
+import { AUTO_TITLE_SQL, DEFAULT_TITLE, titleFromMessage } from "../utils/ai/chatTitle.js";
 
 const query = (sql, params = []) => db.promise().query(sql, params).then(([rows]) => rows);
 
@@ -139,18 +140,30 @@ export const analyzeIssue = async (req, res) => {
       });
     }
 
-    /* 2. Limits */
-    const limit = await checkLimits(userId);
+    /* 2. Limits: checked and the message counted in one step
+          (utils/ai/limits.js), so a burst of parallel requests can't slip
+          past them. Nothing is sent to OpenAI when one is reached. */
+    const limit = await reserveMessage(userId, conversationId, AI_MODEL);
     if (!limit.ok) {
       res.set("Retry-After", String(limit.retryAfterSeconds));
-      if (limit.code === "AI_DAILY_LIMIT") {
+      if (limit.code === "AI_DAILY_LIMIT" || limit.code === "AI_PAUSED") {
+        // Shops matching the chat (no AI), so the person still gets help.
         const { shops, handoff } = await conversationShops(conversationId, userId, text);
         return res.status(429).json({
-          code: "AI_DAILY_LIMIT",
-          error: `You've used today's ${DAILY_LIMIT} free assistant messages. You can chat again tomorrow.`,
+          code: limit.code,
+          error: limit.code === "AI_PAUSED"
+            ? "The assistant is taking a break for the rest of today. You can chat with it again tomorrow."
+            : `You've used today's ${DAILY_LIMIT} free assistant messages. You can chat again tomorrow.`,
           limit: DAILY_LIMIT,
           shops,
           handoff,
+        });
+      }
+      if (limit.code === "AI_BUSY") {
+        return res.status(429).json({
+          code: "AI_BUSY",
+          error: "The assistant is still answering your last message. Wait for its reply, then send this one.",
+          retry_after_seconds: limit.retryAfterSeconds,
         });
       }
       const minutes = Math.max(1, Math.ceil(limit.retryAfterSeconds / 60));
@@ -163,7 +176,7 @@ export const analyzeIssue = async (req, res) => {
 
     /* 3. OpenAI, before any write and outside any transaction, so no pooled
           connection is held during the round trip. */
-    usageId = await startUsage(userId, conversationId, AI_MODEL);
+    usageId = limit.usageId;
     let result;
     try {
       result = await runAssistant({ history, userText: text, userId });
@@ -187,6 +200,11 @@ export const analyzeIssue = async (req, res) => {
         })
       : null;
 
+    // The chat is named after what the user asked (utils/ai/chatTitle.js),
+    // never a number shared by every account. A greeting alone ("hi po")
+    // leaves "New chat" until a later message says what's wrong.
+    const askedTitle = titleFromMessage(text);
+
     /* 4. Save, in one transaction */
     const saved = await withTransaction(async (conn) => {
       if (!conversationId) {
@@ -195,11 +213,16 @@ export const analyzeIssue = async (req, res) => {
           // (the Docker MariaDB) refuse the row without it.
           `INSERT INTO ai_conversations
           (user_id, title, issue_category, ai_confidence, created_at, updated_at)
-          VALUES (?, 'New Chat', '', 0, NOW(), NOW())`,
-          [userId]
+          VALUES (?, ?, '', 0, NOW(), NOW())`,
+          [userId, askedTitle ?? DEFAULT_TITLE]
         );
         conversationId = created.insertId;
-        await conn.query("UPDATE ai_conversations SET title = CONCAT('Chat #', ?) WHERE id = ?", [conversationId, conversationId]);
+      } else if (askedTitle) {
+        // Only replaces a title PixelPatch made up, never one the user chose.
+        await conn.query(
+          `UPDATE ai_conversations SET title = ? WHERE id = ? AND user_id = ? AND ${AUTO_TITLE_SQL}`,
+          [askedTitle, conversationId, userId]
+        );
       }
 
       const [userRow] = await conn.query(

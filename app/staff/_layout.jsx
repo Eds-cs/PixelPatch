@@ -46,6 +46,9 @@ export default function StaffLayout() {
 
   return (
     <Drawer
+      // Back (components/BackButton.jsx, Android's back key) returns to the
+      // page you came from, e.g. the dashboard, not always the first page.
+      backBehavior="history"
       drawerContent={(props) => <DrawerContent {...props} />}
       screenOptions={{
         drawerType: permanent ? "permanent" : "front",

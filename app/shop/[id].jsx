@@ -21,7 +21,7 @@ import { categoryLabel } from "../../lib/serviceCategories";
 import api from "../../lib/api";
 import { COLORS } from "../../constants/theme";
 
-import { SHOW_BACK_BUTTONS } from "../../lib/navigation";
+import BackButton from "../../components/BackButton";
 const PESO = "₱";
 // Two columns from this width; below it, one column.
 const TWO_COLUMNS_AT = 900;
@@ -96,8 +96,6 @@ export default function ShopDetail() {
   const services = useFetch(`/shops/${id}/services`, (d) => d.services ?? []);
   const reviews = useFetch(`/shops/${id}/reviews`, (d) => d.reviews ?? []);
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.push("/"));
-
   // POST /api/chat/start reuses an existing conversation with this shop or
   // creates one, then the chat opens.
   const openShopChat = () =>
@@ -136,7 +134,7 @@ export default function ShopDetail() {
   if (shop.loading) {
     return (
       <View className="flex-1 items-center justify-center bg-gray-50">
-        <Stack.Screen options={{ title: "Shop", headerShown: false }} />
+        <Stack.Screen options={{ title: "Shop" }} />
         <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
@@ -147,8 +145,10 @@ export default function ShopDetail() {
   // Couldn't load, or no such shop: say so instead of showing an empty shop.
   if (shop.error || !s) {
     return (
-      <View className="flex-1 items-center justify-center bg-gray-50 p-6">
-        <Stack.Screen options={{ title: "Shop", headerShown: false }} />
+      <View className="flex-1 bg-gray-50 p-4">
+        <Stack.Screen options={{ title: "Shop" }} />
+        <BackButton fallback="/" />
+        <View className="flex-1 items-center justify-center p-2">
         <Ionicons name={shop.error ? "cloud-offline-outline" : "storefront-outline"} size={32} color={COLORS.textMuted} />
         <Text className="mt-3 max-w-sm text-center text-base text-gray-600">
           {shop.error ? "We couldn't load this shop. Check your connection and try again." : "This shop doesn't exist or is no longer listed."}
@@ -156,6 +156,7 @@ export default function ShopDetail() {
         <View className="mt-5 flex-row flex-wrap justify-center gap-3">
           {shop.error ? <Button title="Try again" onPress={shop.refresh} /> : null}
           <Button title="Browse shops" variant="outline" onPress={() => router.push("/")} />
+        </View>
         </View>
       </View>
     );
@@ -418,17 +419,12 @@ export default function ShopDetail() {
         />
       }
     >
-      <Stack.Screen options={{ title: s.name ?? "Shop", headerShown: false }} />
+      <Stack.Screen options={{ title: s.name ?? "Shop" }} />
 
       {/* Header band */}
       <View className="border-b border-gray-200 bg-white">
         <View style={{ width: "100%", maxWidth: 1200, alignSelf: "center", paddingHorizontal: padding, paddingTop: 12, paddingBottom: twoColumns ? 28 : 20 }}>
-          {SHOW_BACK_BUTTONS ? (
-            <Pressable onPress={goBack} accessibilityRole="link" className="mb-4 min-h-10 flex-row items-center gap-1 self-start">
-              <Ionicons name="arrow-back" size={16} color={COLORS.textMuted} />
-              <Text className="text-sm font-medium text-gray-600">Back</Text>
-            </Pressable>
-          ) : null}
+          <BackButton fallback="/" className="mb-3" />
           <View className="flex-row items-center gap-4">
             <View style={{ width: twoColumns ? 72 : 56, height: twoColumns ? 72 : 56 }} className="items-center justify-center rounded-2xl bg-amber-100">
               <Text className={`font-extrabold text-amber-900 ${twoColumns ? "text-3xl" : "text-2xl"}`}>{String(s.name || "?").trim().charAt(0).toUpperCase()}</Text>

@@ -159,7 +159,7 @@ export default function BusinessServices() {
 
   const remove = () => {
     const service = editing;
-    confirmAction("Delete service", `Delete "${service.name}"? Clients will no longer be able to choose it.`, async () => {
+    confirmAction("Delete this service?", `"${service.name}" will be removed and clients will no longer be able to choose it. This can't be undone.`, async () => {
       setBusy(true);
       setFormError(null);
       try {
@@ -171,7 +171,7 @@ export default function BusinessServices() {
       } finally {
         setBusy(false);
       }
-    }, { confirmLabel: "Delete", destructive: true });
+    }, { confirmLabel: "Delete service", destructive: true });
   };
 
   const usedCount = Number(editing?.request_count) || 0;

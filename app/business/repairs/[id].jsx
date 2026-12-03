@@ -6,9 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LIMITS } from "../../../lib/inputLimits";
 import {
   ActivityIndicator,
-  Alert,
   Linking,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -45,20 +43,14 @@ import PaymentProgress from "../../../components/PaymentProgress";
 import WarrantyFields from "../../../components/WarrantyFields";
 import WarrantyClaimList from "../../../components/WarrantyClaimList";
 import { NO_WARRANTY, formFromShop, warrantyPayload, warrantyProblem } from "../../../lib/warranty";
-import { confirmAction } from "../../../lib/confirm";
+import { confirmAction, notify } from "../../../lib/confirm";
 import { COLORS } from "../../../constants/theme";
 import { useResponsive } from "../../../lib/useResponsive";
-
-import { SHOW_BACK_BUTTONS } from "../../../lib/navigation";
+import BackButton from "../../../components/BackButton";
 import { specRows, typeLabel } from "../../../lib/deviceSpecs";
 import { formatPhone } from "../../../lib/phone";
 const PESO = "₱";
 const TODAY_DATE = toDateString(new Date());
-
-const notify = (title, message) => {
-  if (Platform.OS === "web") window.alert(`${title}\n\n${message}`);
-  else Alert.alert(title, message);
-};
 
 export default function BusinessRepairDetail() {
   const { id } = useLocalSearchParams();
@@ -193,9 +185,9 @@ export default function BusinessRepairDetail() {
     try {
       await fn();
       await load(true);
-      notify("Done", successMessage);
+      notify("Done", successMessage, { tone: "success" });
     } catch (e) {
-      notify("Action failed", e.message || "Please try again.");
+      notify("Action failed", e.message || "Please try again.", { tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -299,12 +291,7 @@ export default function BusinessRepairDetail() {
     >
       <Stack.Screen options={{ title: `Repair #${id}` }} />
 
-      {SHOW_BACK_BUTTONS ? (
-        <Pressable onPress={() => router.push("/business/repairs")} accessibilityRole="button" className="mb-3 min-h-11 flex-row items-center gap-2 self-start">
-          <Ionicons name="arrow-back-outline" size={18} color={COLORS.primary} />
-          <Text className="text-sm font-semibold text-primary">All repair requests</Text>
-        </Pressable>
-      ) : null}
+      <BackButton fallback="/business/repairs" />
 
       <View className="mb-4 rounded-2xl border border-gray-200 bg-white p-5">
         <View className="flex-row flex-wrap items-start justify-between gap-3">
@@ -380,7 +367,12 @@ export default function BusinessRepairDetail() {
                   title="Accept request"
                   loading={busy}
                   onPress={() =>
-                    act(() => api.post(`/business/repairs/confirm/${id}`), "Request accepted.")
+                    confirmAction(
+                      "Accept this repair request?",
+                      "The client is told you're taking the job. Next you assess the device and send a quotation.",
+                      () => act(() => api.post(`/business/repairs/confirm/${id}`), "Request accepted."),
+                      { confirmLabel: "Accept request" }
+                    )
                   }
                 />
               </View>
@@ -396,9 +388,17 @@ export default function BusinessRepairDetail() {
               className="mb-2"
               loading={busy}
               onPress={() =>
-                act(
-                  () => api.post(`/business/repairs/${id}/received`),
-                  deliveryMethod === "PICKUP" ? "Device marked as collected." : "Device marked as received."
+                confirmAction(
+                  deliveryMethod === "PICKUP" ? "Mark the device collected?" : "Mark the device received?",
+                  deliveryMethod === "PICKUP"
+                    ? "Confirm you have collected the client's device. This can't be undone."
+                    : "Confirm the client's device is at your shop. This can't be undone.",
+                  () =>
+                    act(
+                      () => api.post(`/business/repairs/${id}/received`),
+                      deliveryMethod === "PICKUP" ? "Device marked as collected." : "Device marked as received."
+                    ),
+                  { confirmLabel: deliveryMethod === "PICKUP" ? "Mark collected" : "Mark received" }
                 )
               }
             />
@@ -422,7 +422,14 @@ export default function BusinessRepairDetail() {
               title="Start repair"
               className="mb-2"
               loading={busy}
-              onPress={() => act(() => api.post(`/business/repairs/${id}/start`), "Repair started.")}
+              onPress={() =>
+                confirmAction(
+                  "Start the repair?",
+                  "The client sees that work has begun. A started repair can't be reassigned.",
+                  () => act(() => api.post(`/business/repairs/${id}/start`), "Repair started."),
+                  { confirmLabel: "Start repair" }
+                )
+              }
             />
           ) : null}
           {canComplete ? (
@@ -430,7 +437,12 @@ export default function BusinessRepairDetail() {
               title="Mark completed"
               loading={busy}
               onPress={() =>
-                act(() => api.post(`/business/repairs/${id}/complete`), "Repair marked completed.")
+                confirmAction(
+                  "Mark the repair completed?",
+                  "The client is told the device is ready, and the warranty and 7-day dispute period start now. This can't be undone.",
+                  () => act(() => api.post(`/business/repairs/${id}/complete`), "Repair marked completed."),
+                  { confirmLabel: "Mark completed" }
+                )
               }
             />
           ) : null}
@@ -630,7 +642,7 @@ export default function BusinessRepairDetail() {
                     disabled={busy}
                     onPress={() =>
                       confirmAction(
-                        "Confirm cash payment",
+                        "Confirm cash payment?",
                         `Confirm that you received ${PESO}${Number(due.amount).toLocaleString()} in cash from the client. Only confirm cash you have in hand. Any open online balance link will be closed.`,
                         () => act(() => api.post(`/business/repairs/${id}/balance/cash`), "Cash payment recorded. The repair is paid in full."),
                         { confirmLabel: "I received it" }
@@ -669,10 +681,10 @@ export default function BusinessRepairDetail() {
                       loading={busy}
                       onPress={() =>
                         confirmAction(
-                          "Accept warranty claim",
+                          "Accept this warranty claim?",
                           "A new repair request is created for this device, already accepted. Assess it as usual: covered work is free, and anything the warranty doesn't cover goes on the quotation for the client to approve.",
                           () => act(() => api.post(`/business/warranty-claims/${claim.id}/accept`), "Warranty claim accepted. The warranty repair is in your repair requests."),
-                          { confirmLabel: "Accept" }
+                          { confirmLabel: "Accept claim" }
                         )
                       }
                     />
