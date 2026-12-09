@@ -5,6 +5,7 @@ import { canOpenDispute } from "../utils/canOpenDispute.js";
 import { businessShopRequired } from "../middleware/businessShopMiddleware.js";
 
 import { LIMITS, limitText } from "../utils/inputLimits.js";
+import { notifyDispute } from "../utils/notifications.js";
 
 const router = express.Router();
 
@@ -50,6 +51,7 @@ router.post("/", authRequired, limitText({ explanation: ["Your explanation", LIM
       [disputeId, explanation]
     );
 
+    notifyDispute(disputeId, "DISPUTE_OPENED");
     return res.status(201).json({
       message: "Dispute opened successfully",
       dispute_id: disputeId,
@@ -150,6 +152,7 @@ router.post("/:id/propose", authRequired, limitText({ response: ["Your message",
       [disputeId, response || `Proposed ${resolution}`]
     );
 
+    notifyDispute(disputeId, "DISPUTE_SHOP_REPLIED");
     return res.json({ message: "Resolution proposed successfully" });
   } catch (err) {
     console.error("❌ PROPOSE RESOLUTION:", err);
@@ -189,6 +192,7 @@ router.post("/:id/accept", authRequired, async (req, res) => {
       [disputeId]
     );
 
+    notifyDispute(disputeId, "DISPUTE_CLIENT_ACCEPTED");
     return res.json({ message: "Dispute resolved" });
   } catch (err) {
     console.error("❌ ACCEPT DISPUTE:", err);
@@ -228,6 +232,7 @@ router.post("/:id/reject", authRequired, async (req, res) => {
       [disputeId]
     );
 
+    notifyDispute(disputeId, "DISPUTE_CLIENT_REJECTED");
     return res.json({ message: "Dispute rejected" });
   } catch (err) {
     console.error("❌ REJECT DISPUTE:", err);

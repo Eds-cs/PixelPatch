@@ -83,6 +83,30 @@ export function businessEmailProblem(value) {
   });
 }
 
+export const BUSINESS_EMAIL_TAKEN_MESSAGE =
+  "This email is already used by another shop or PixelPatch account. Use an email that belongs to your shop.";
+
+/**
+ * Is this business email already used by a shop (verified or waiting for
+ * approval), or by another person's account? The applicant's own account
+ * email is allowed, like their own phone number (utils/phone.js). Asked for
+ * 2026-12-09. `db` may be the pool or a transaction connection.
+ */
+export async function businessEmailTaken(db, email, userId) {
+  const normalized = normalizeEmail(email);
+  if (!normalized) return false;
+  // The callback pool needs .promise(); a transaction connection is already promise-style.
+  const isCallbackPool = typeof db.getConnection === "function" && typeof db.promise === "function";
+  const run = (sql, params) => (isCallbackPool ? db.promise().query(sql, params) : db.query(sql, params));
+  const [[row]] = await run(
+    `SELECT
+       (SELECT COUNT(*) FROM shops WHERE LOWER(TRIM(email)) = ?) AS shops,
+       (SELECT COUNT(*) FROM users WHERE id <> ? AND LOWER(TRIM(email)) = ?) AS users`,
+    [normalized, userId, normalized]
+  );
+  return Number(row.shops) > 0 || Number(row.users) > 0;
+}
+
 /** The same checks for a person's own account (client sign-up). */
 export function accountEmailProblem(value) {
   return emailProblem(value, {

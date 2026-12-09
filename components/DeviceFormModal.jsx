@@ -79,7 +79,7 @@ function OptionChips({ options, value, onChange, disabled }) {
 
 /**
  * `device`: the device to edit, or null to add one. `initialType`: a type to
- * start a new device with (PHONE, LAPTOP or DESKTOP).
+ * start a new device with (PHONE, TABLET, LAPTOP or DESKTOP).
  * `onSaved({ id })` after adding or saving; `onDeleted()` after deleting.
  * Remount it (a `key`) for each device so the form starts fresh.
  */
@@ -338,7 +338,7 @@ export default function DeviceFormModal({ visible, device = null, initialType, o
           ) : null}
         </>
       ) : (
-        <Text className="text-sm leading-5 text-gray-500">PixelPatch repairs phones, laptops and desktop computers.</Text>
+        <Text className="text-sm leading-5 text-gray-500">PixelPatch repairs phones, tablets, laptops and desktop computers.</Text>
       )}
     </Modal>
   );

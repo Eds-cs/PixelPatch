@@ -10,6 +10,7 @@
 //                account and address), the owner stays a client, and is
 //                emailed the reason so they can apply again.
 import db from "../../config/db.js";
+import { notifyUser } from "../../utils/notifications.js";
 import { withTransaction } from "../../utils/transaction.js";
 import { mailFrom, transporter } from "../../config/mail.js";
 import {
@@ -77,7 +78,7 @@ export const listShopRegistrations = async (req, res) => {
     const [shops] = await db.promise().query(
       `SELECT s.id, s.name, s.description, s.email, s.phone_number, s.accepts_cash, s.default_deposit_percent,
               s.open_time, s.closing_time,
-              s.days_from, s.days_to, s.is_verified, s.created_at,
+              s.days_from, s.days_to, s.open_days, s.is_verified, s.created_at,
               u.id AS owner_id, u.first_name AS owner_first_name, u.last_name AS owner_last_name,
               u.email AS owner_email, u.phone AS owner_phone, u.role_id AS owner_role_id,
               a.street, a.barangay, a.city, a.postal_code,
@@ -211,6 +212,12 @@ export const approveShop = async (req, res) => {
         "employees and messages. You can still browse PixelPatch and book repairs at other shops.\n\n" +
         "Welcome aboard!\nThe PixelPatch team"
     );
+    notifyUser(shop.owner_id, {
+      type: "SHOP_APPROVED",
+      title: `"${shop.name}" is approved`,
+      body: "Your shop is listed on PixelPatch. Open your business portal to start taking repairs.",
+      link: "/business/dashboard",
+    });
     res.json({ success: true, services_approved: servicesApproved, emailed });
   } catch (err) {
     console.error("approveShop:", { code: err.code });
@@ -316,6 +323,12 @@ export const rejectShop = async (req, res) => {
         "You can fix this and register again from \"Become a partner\" in the app. " +
         "Your PixelPatch customer account is not affected.\n\nThe PixelPatch team"
     );
+    notifyUser(shop.owner_id, {
+      type: "SHOP_REJECTED",
+      title: `"${shop.name}" wasn't approved yet`,
+      body: "We emailed you the reason. Fix it and apply again from Become a partner.",
+      link: "/become-partner",
+    });
     res.json({ success: true, emailed });
   } catch (err) {
     console.error("rejectShop:", { code: err.code });

@@ -5,6 +5,7 @@ import { statusBadgeClasses } from "../constants/theme";
 import { quotationAmounts } from "../lib/paymentTerms";
 import { useResponsive } from "../lib/useResponsive";
 import { COVERAGE_LABELS } from "../lib/warranty";
+import PaymentMethodsNote from "./PaymentMethodsNote";
 
 const PESO = "₱";
 
@@ -348,6 +349,8 @@ export function QuotationSection({ quotation, clientApproved = null, viewer = "c
               : "Online payments are held by PixelPatch and can be refunded through a dispute if something goes wrong."}
           </Text>
         </View>
+        {/* While the client decides: they can pay without GCash. */}
+        {viewer !== "shop" && clientApproved == null && total > 0 ? <PaymentMethodsNote className="mt-3" /> : null}
         </View>
         </View>
 

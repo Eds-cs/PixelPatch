@@ -9,7 +9,8 @@
     "ai:test": "node scripts/aiPromptTest.js",
     "ai:redact-test": "node scripts/redactTest.js",
     "ai:title-test": "node scripts/chatTitleTest.js",
-    "chat:filter-test": "node scripts/contactFilterTest.js"
+    "chat:filter-test": "node scripts/contactFilterTest.js",
+    "mail:check": "node scripts/mailCheck.js"
   },
   "keywords": [],
   "author": "",

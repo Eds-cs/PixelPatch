@@ -35,6 +35,7 @@ import { COLORS } from "../../constants/theme";
 import { useResponsive } from "../../lib/useResponsive";
 import { quotationDueNow, quotationTermsText } from "../../lib/paymentTerms";
 import PaymentProgress, { paymentPlanLabel } from "../../components/PaymentProgress";
+import PaymentMethodsNote from "../../components/PaymentMethodsNote";
 import { COVERAGE_LABELS, lengthLabel } from "../../lib/warranty";
 import WarrantyClaimList from "../../components/WarrantyClaimList";
 import { typeIcon } from "../../lib/deviceSpecs";
@@ -461,6 +462,7 @@ export default function RepairDetail() {
             <Text className="mt-3 text-sm leading-5 text-gray-600">{"You can also pay the balance in cash to the shop; they confirm it in the app."}</Text>
           ) : null}
           {paymentNote ? <Text className="mt-3 text-sm text-gray-600">{paymentNote}</Text> : null}
+          {canPay ? <PaymentMethodsNote className="mt-3" /> : null}
           {canPay ? (
             <Button
               title={`${due.kind === "DEPOSIT" ? "Pay deposit" : due.kind === "BALANCE" ? "Pay balance" : "Pay"} ${peso(due.amount)}`}

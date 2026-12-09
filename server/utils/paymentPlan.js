@@ -18,6 +18,7 @@ import axios from "axios";
 import db from "../config/db.js";
 import { withTransaction } from "./transaction.js";
 import { postRepairUpdate } from "./repairCards.js";
+import { notifyRepair } from "./notifications.js";
 import { addSystemMessage } from "./staff.js";
 
 const XENDIT_INVOICE_URL = "https://api.xendit.co/v2/invoices";
@@ -466,6 +467,7 @@ export async function cancelUnpaidRepair({ requestId, by, clientId = null, shopI
   } catch (err) {
     console.error("cancel note:", err.code || err.message);
   }
+  await notifyRepair(requestId, by === "CLIENT" ? "CLIENT_CANCELLED" : "REQUEST_WITHDRAWN");
   return { status: 200, body: { message: by === "CLIENT" ? "Repair cancelled." : "Repair withdrawn." } };
 }
 

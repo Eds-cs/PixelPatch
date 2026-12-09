@@ -120,7 +120,7 @@ function EmptyState({ onAdd }) {
       </View>
       <Text className="text-center text-lg font-bold text-gray-900">No devices yet</Text>
       <Text className="mt-1 max-w-sm text-center text-sm leading-5 text-gray-600">
-        Add the phone, laptop or desktop you want repaired. Shops see its details when you send a repair request.
+        Add the phone, tablet, laptop or desktop you want repaired. Shops see its details when you send a repair request.
       </Text>
       <Button title="Add your first device" className="mt-5 self-stretch sm:self-center" onPress={onAdd} />
     </View>
@@ -168,7 +168,7 @@ export default function Devices() {
             <View className="flex-1">
               <Text accessibilityRole="header" className="text-2xl font-bold text-gray-900">My devices</Text>
               <Text className="mt-1 text-sm leading-5 text-gray-600">
-                Phones, laptops and desktops you can choose when you request a repair.
+                Phones, tablets, laptops and desktops you can choose when you request a repair.
               </Text>
             </View>
             {devices.length ? (

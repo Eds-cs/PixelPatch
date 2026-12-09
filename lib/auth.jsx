@@ -33,6 +33,12 @@ export function AuthProvider({ children }) {
         storage.get(KEYS.USER),
       ]);
       if (storedToken) setToken(storedToken);
+      // Older sign-ins without "remember me" lived only in this browser tab;
+      // keep them like every sign-in now is, so a new tab stays signed in.
+      if (storedToken && !(await storage.isPersistent(KEYS.TOKEN))) {
+        await storage.set(KEYS.TOKEN, storedToken);
+        if (storedUser) await storage.set(KEYS.USER, storedUser);
+      }
       if (storedUser) {
         try {
           setUser(JSON.parse(storedUser));

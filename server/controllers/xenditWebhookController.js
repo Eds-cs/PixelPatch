@@ -29,11 +29,20 @@ function amountsMatch(left, right) {
     Math.round(leftAmount * 100) === Math.round(rightAmount * 100);
 }
 
+// payment_details.method from the invoice callback (payment_method is the
+// kind, payment_channel the provider). Values: server/sql/2026-12-04_payment_detail_methods.sql.
 function mapPaymentMethod(method, channel, ewalletType) {
-  const paymentType = String(channel || ewalletType || method || "").toUpperCase();
-  if (paymentType === "GCASH") return "GCASH";
-  if (paymentType === "PAYMAYA" || paymentType === "MAYA") return "MAYA";
-  return "CARD";
+  const provider = String(channel || ewalletType || "").toUpperCase();
+  const kind = String(method || "").toUpperCase();
+  if (provider === "GCASH") return "GCASH";
+  if (provider === "PAYMAYA" || provider === "MAYA") return "MAYA";
+  if (provider === "QRPH" || kind === "QR_CODE" || kind === "QRPH") return "QRPH";
+  if (kind === "CREDIT_CARD" || kind === "DEBIT_CARD" || kind === "CARD") return "CARD";
+  if (kind === "EWALLET") return "EWALLET";
+  if (kind === "BANK_TRANSFER" || kind === "DIRECT_DEBIT") return "BANK";
+  if (kind === "RETAIL_OUTLET") return "OTC";
+  if (kind === "PAYLATER") return "PAYLATER";
+  return "OTHER";
 }
 
 /** EXPIRED callback: verified with Xendit, then the matching PENDING row becomes FAILED. */

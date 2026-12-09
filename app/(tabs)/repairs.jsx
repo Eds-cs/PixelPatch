@@ -1,13 +1,12 @@
 // Customer repair tracking. Filters are presentation groups, not workflow states.
 import { useState } from "react";
 import { LIMITS } from "../../lib/inputLimits";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import AsyncList from "../../components/AsyncList";
 import Button from "../../components/Button";
-import TextField from "../../components/TextField";
 import { isClientCancelled, RepairStatusBadge } from "../../components/RepairSummary";
 import { useFetch } from "../../lib/useFetch";
 import { useResponsive } from "../../lib/useResponsive";
@@ -123,29 +122,75 @@ export default function Repairs() {
             ))}
           </View>
 
-          <View className="mb-4 rounded-xl border border-gray-200 bg-white p-4">
-            <TextField label="Search your repairs" maxLength={LIMITS.search} placeholder="Device, shop name, or repair #" value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} />
-            <View className="flex-row flex-wrap gap-2">
-              {FILTERS.map((item) => (
-                <Pressable key={item.key} onPress={() => setFilter(item.key)} accessibilityRole="button" accessibilityState={{ selected: filter === item.key }} className={`min-h-11 flex-row items-center gap-2 rounded-lg px-3 py-2 ${filter === item.key ? "bg-primary" : "bg-gray-50"}`}>
-                  <Text className={`text-sm font-semibold ${filter === item.key ? "text-white" : "text-gray-600"}`}>{item.label}</Text>
-                  <Text className={`text-xs ${filter === item.key ? "text-primary-soft" : "text-gray-500"}`}>{counts[item.key]}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <View className="mt-3 flex-row flex-wrap items-center gap-2">
-              <Text className="text-xs text-gray-500">Sort by</Text>
-              {[["newest", "Newest"], ["oldest", "Oldest"], ["active", "Active requests first"]].map(([key, label]) => (
-                <Pressable key={key} onPress={() => setSort(key)} accessibilityRole="button" accessibilityLabel={`Sort by ${label}`} accessibilityState={{ selected: sort === key }} className={`min-h-11 justify-center rounded-lg px-3 py-2 ${sort === key ? "bg-teal-50" : ""}`}><Text className={`text-xs font-semibold ${sort === key ? "text-teal-800" : "text-gray-500"}`}>{label}</Text></Pressable>
-              ))}
-            </View>
+          {/* Search and filters right on top of the list (same as Services). */}
+          <View className="mb-3 h-11 flex-row items-center rounded-lg border border-gray-300 bg-white px-3">
+            <Ionicons name="search-outline" size={18} color={COLORS.textMuted} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search device, shop or repair #"
+              placeholderTextColor="#6B7280"
+              maxLength={LIMITS.search}
+              autoCapitalize="none"
+              autoCorrect={false}
+              accessibilityLabel="Search your repairs"
+              className="ml-2 h-full flex-1 text-sm text-gray-900"
+              style={{ outlineStyle: "none" }}
+            />
+            {query ? (
+              <Pressable onPress={() => setQuery("")} accessibilityRole="button" accessibilityLabel="Clear search" className="h-11 w-9 items-center justify-center">
+                <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+              </Pressable>
+            ) : null}
           </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3" contentContainerStyle={{ gap: 8 }}>
+            {FILTERS.map((item) => {
+              const on = filter === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  onPress={() => setFilter(item.key)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${item.label}, ${counts[item.key]}`}
+                  className={`min-h-11 flex-row items-center gap-1.5 rounded-full border px-3.5 ${on ? "border-primary bg-teal-50" : "border-gray-200 bg-white active:bg-gray-100"}`}
+                >
+                  <Text className={`text-sm ${on ? "font-semibold text-teal-800" : "font-medium text-gray-700"}`}>{item.label}</Text>
+                  <Text className={`text-sm ${on ? "text-teal-800" : "text-gray-500"}`}>{counts[item.key]}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
           <View className="mb-4 flex-row flex-wrap items-center justify-between gap-2">
-            <Text className="text-sm text-gray-500">{filtered.length} of {repairs.length} requests</Text>
-            <View className="flex-row flex-wrap gap-4">
-              {query || filter !== "all" || sort !== "newest" ? <Pressable onPress={() => { setQuery(""); setFilter("all"); setSort("newest"); }} accessibilityRole="button" className="min-h-11 justify-center"><Text className="text-sm font-semibold text-primary">Reset filters</Text></Pressable> : null}
-              <Pressable onPress={refresh} disabled={refreshing} accessibilityRole="button" accessibilityState={{ busy: refreshing, disabled: refreshing }} className="min-h-11 justify-center"><Text className="text-sm font-semibold text-primary">{refreshing ? "Refreshing…" : "Refresh"}</Text></Pressable>
+            <View className="flex-row flex-wrap items-center gap-x-3">
+              <Text className="text-sm text-gray-600">
+                {filtered.length === repairs.length ? `${repairs.length} request${repairs.length === 1 ? "" : "s"}` : `${filtered.length} of ${repairs.length} requests`}
+              </Text>
+              {query || filter !== "all" ? (
+                <Pressable onPress={() => { setQuery(""); setFilter("all"); }} accessibilityRole="button" className="min-h-11 justify-center">
+                  <Text className="text-sm font-semibold text-primary">Clear filters</Text>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={refresh} disabled={refreshing} accessibilityRole="button" accessibilityState={{ busy: refreshing, disabled: refreshing }} className="min-h-11 justify-center">
+                <Text className="text-sm font-semibold text-primary">{refreshing ? "Refreshing…" : "Refresh"}</Text>
+              </Pressable>
             </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
+              <View className="flex-row rounded-lg border border-gray-200 bg-white p-0.5">
+                {[["newest", "Newest"], ["oldest", "Oldest"], ["active", "Active first"]].map(([key, label]) => (
+                  <Pressable
+                    key={key}
+                    onPress={() => setSort(key)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Sort: ${label}`}
+                    accessibilityState={{ selected: sort === key }}
+                    className={`min-h-10 justify-center rounded-md px-3 ${sort === key ? "bg-gray-100" : ""}`}
+                  >
+                    <Text className={`text-sm ${sort === key ? "font-semibold text-gray-900" : "text-gray-600"}`}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </ScrollView>
           </View>
           {isDesktop && filtered.length ? <View className="mb-2 flex-row gap-5 px-5">{[["Device & shop", 3], ["Repair update", 4], ["Request details", 2]].map(([label, flex]) => <Text key={label} style={{ flex }} className="text-xs font-semibold uppercase text-gray-500">{label}</Text>)}</View> : null}
         </View>

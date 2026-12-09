@@ -10,11 +10,13 @@ import { COLORS } from "../constants/theme";
 import { useResponsive } from "../lib/useResponsive";
 import { adminBadge, useAdminSummary } from "../lib/adminSummary";
 import { useStaff } from "../lib/staff";
+import NotificationBell from "./NotificationBell";
 
 const CLIENT_NAV = [
   { label: "Home", href: "/", exact: true },
-  { label: "Services", href: "/services" },
-  { label: "Repairs", href: "/repairs" },
+  // `also`: pages opened from this section that keep it highlighted.
+  { label: "Services", href: "/services", also: ["/service", "/shop", "/request"] },
+  { label: "Repairs", href: "/repairs", also: ["/repair", "/warranty-claim"] },
   { label: "Assistant", href: "/assistant" },
   { label: "Chats", href: "/chat" },
 ];
@@ -22,7 +24,7 @@ const CLIENT_NAV = [
 // Signed-out visitors: the pages they can browse without an account.
 const GUEST_NAV = [
   { label: "Home", href: "/", exact: true },
-  { label: "Services", href: "/services" },
+  { label: "Services", href: "/services", also: ["/service", "/shop"] },
   { label: "Help", href: "/help" },
 ];
 
@@ -36,9 +38,9 @@ const BUSINESS_NAV = [
   { label: "Reviews", href: "/business/reviews" },
 ];
 
-// Switches between a shop owner's portal and the customer side.
-const BROWSE_LINK = { label: "Browse PixelPatch", href: "/", exact: true, switcher: true };
-const MY_SHOP_LINK = { label: "My shop", href: "/business/dashboard", switcher: true };
+// Switches between a shop owner's (or member's) portal and the customer side.
+const BROWSE_LINK = { label: "Switch to customer view", href: "/", exact: true, switcher: true };
+const MY_SHOP_LINK = { label: "Switch to shop view", href: "/business/dashboard", switcher: true };
 
 // Shop employees with their own account (lib/staff.jsx): their repairs and
 // the chats handed to them, plus the customer side like any client.
@@ -46,7 +48,7 @@ const STAFF_NAV = [
   { label: "My repairs", href: "/staff/repairs" },
   { label: "Messages", href: "/staff/messages" },
 ];
-const STAFF_LINK = { label: "Staff portal", href: "/staff/repairs", switcher: true };
+const STAFF_LINK = { label: "Switch to staff portal", href: "/staff/repairs", switcher: true };
 
 const ADMIN_NAV = [
   // Work queues first (they show waiting counts), then oversight sections.
@@ -61,8 +63,9 @@ const ADMIN_NAV = [
   { label: "Reviews", href: "/admin/reviews" },
 ];
 
-function isActive(pathname, href, exact) {
-  return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+function isActive(pathname, href, exact, also = []) {
+  if (exact) return pathname === href;
+  return [href, ...also].some((base) => pathname === base || pathname.startsWith(`${base}/`));
 }
 
 export default function WebHeader() {
@@ -122,7 +125,7 @@ export default function WebHeader() {
   };
 
   const links = navigation.map((item) => {
-    const active = !item.switcher && isActive(pathname, item.href, item.exact);
+    const active = !item.switcher && isActive(pathname, item.href, item.exact, item.also);
     const badge = isAdmin ? adminBadge(adminSummary, item.href) : 0;
     return (
       <Pressable
@@ -135,7 +138,7 @@ export default function WebHeader() {
       >
         {item.switcher ? (
           <Ionicons
-            name={item.href === "/" ? "home-outline" : "storefront-outline"}
+            name="swap-horizontal-outline"
             size={16}
             color={COLORS.primary}
             style={{ marginRight: 6 }}
@@ -157,9 +160,10 @@ export default function WebHeader() {
     );
   });
 
-  // Visitors come back to the page they were on after signing in.
-  const authLink = (screen) =>
-    pathname && pathname !== "/" ? { pathname: screen, params: { redirect: pathname } } : screen;
+  // Sign in from the header goes to each role's start page (clients: the
+  // assistant). Only actions that need an account ("Sign in to request a
+  // repair", account-only pages) bring people back where they were.
+  const authLink = (screen) => screen;
 
   const guestActions = (
     <View className={isMobile ? "mt-4 gap-2 border-t border-gray-200 pt-4" : "flex-row items-center gap-2"}>
@@ -221,6 +225,8 @@ export default function WebHeader() {
 
         {isDesktop ? <View className="flex-1 flex-row items-center">{links}</View> : null}
         {isMobile ? (
+          <View className="flex-row items-center">
+          {isLoggedIn && !isAdmin ? <NotificationBell /> : null}
           <Pressable
             onPress={openMenu}
             accessibilityRole="button"
@@ -230,7 +236,13 @@ export default function WebHeader() {
           >
             <Ionicons name="menu-outline" size={28} color={COLORS.text} />
           </Pressable>
-        ) : accountActions}
+          </View>
+        ) : (
+          <View className="flex-row items-center">
+            {isLoggedIn && !isAdmin ? <NotificationBell /> : null}
+            {accountActions}
+          </View>
+        )}
       </View>
       {layout === "tablet" ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>

@@ -9,6 +9,7 @@ import db from "../config/db.js";
 import { LIMITS, textProblem } from "../utils/inputLimits.js";
 import { maskContactInfo, CONTACT_HIDDEN_NOTICE } from "../utils/contactFilter.js";
 import { chatAccess, CHAT_HANDED_OVER_MESSAGE } from "../utils/chatAccess.js";
+import { notifyChatMessage, setNotificationIO } from "../utils/notifications.js";
 
 const query = (sql, params = []) => db.promise().query(sql, params).then(([rows]) => rows);
 
@@ -44,11 +45,14 @@ export async function saveChatMessage(access, senderId, typed) {
   // Shop-side messages show the badge only (first name + role), never the
   // sender's last name.
   if (row && row.sender_kind !== "CLIENT") row.last_name = null;
+  // The bell for the other side (best effort, not awaited).
+  if (row) notifyChatMessage(row);
   return { row, masked };
 }
 
 export default function setupChatSockets(io) {
   ioRef = io;
+  setNotificationIO(io);
 
   io.use(async (socket, next) => {
     // expect token sent in auth: { token } from client
@@ -68,6 +72,9 @@ export default function setupChatSockets(io) {
   });
 
   io.on("connection", (socket) => {
+    // Notifications for this account (utils/notifications.js).
+    socket.join(`user_${Number(socket.user.id)}`);
+
     // Join a chat room
     socket.on("join", async (chatId) => {
       if (!chatId) return;

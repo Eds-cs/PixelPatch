@@ -3,6 +3,7 @@ import { withTransaction } from "../utils/transaction.js";
 import { isValidDateOnly } from "../utils/dateValidation.js";
 import { cancelUnpaidRepair, createPaymentLinkFor, loadPaymentState, settleRequestPayments } from "../utils/paymentPlan.js";
 import { warrantyInfo } from "../utils/warranty.js";
+import { notifyRepair } from "../utils/notifications.js";
 import { canEscalate, claimEligibility, claimsForRequest } from "../utils/warrantyClaims.js";
 
 /* ======================================================
@@ -382,6 +383,7 @@ export const approveQuotation = async (req, res) => {
       return res.status(409).json({ message: "Quotation cannot be approved at this stage" });
     }
 
+    notifyRepair(requestId, "QUOTE_APPROVED");
     return res.json({ message: "Quotation approved" });
   } catch (err) {
     console.error("❌ approveQuotation:", err);
@@ -471,6 +473,7 @@ export const cancelRequest = async (req, res) => {
       return res.status(409).json({ message: "This request can no longer be cancelled" });
     }
 
+    notifyRepair(requestId, "CLIENT_CANCELLED");
     return res.json({ message: "Repair request cancelled" });
   } catch (err) {
     console.error("❌ cancelRequest:", err);

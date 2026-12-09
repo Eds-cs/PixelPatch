@@ -20,6 +20,7 @@ import { removeUploadedFiles } from "../utils/fileSignatures.js";
 import { maskContactInfo } from "../utils/contactFilter.js";
 import { resolveShopDeliveryTypes } from "../utils/shopDeliveryTypes.js";
 import { postRepairConfirmation } from "../utils/repairCards.js";
+import { notifyRepair } from "../utils/notifications.js";
 import { SERVICE_AREA_MESSAGE, isInServiceArea } from "../utils/serviceArea.js";
 import {
   canEscalate,
@@ -115,12 +116,12 @@ export const createWarrantyClaim = async (req, res) => {
     // The shop's 2 open days to answer. A shop whose owner is suspended can't
     // answer at all, so the claim goes straight to PixelPatch.
     const [[shop]] = await db.promise().query(
-      `SELECT s.days_from, s.days_to, owner.suspended_at
+      `SELECT s.days_from, s.days_to, s.open_days, owner.suspended_at
          FROM shops s JOIN users owner ON owner.id = s.user_id WHERE s.id = ? LIMIT 1`,
       [request.shop_id]
     );
     const toPixelPatch = Boolean(shop?.suspended_at);
-    const replyDue = replyDueFor(new Date(), shop?.days_from, shop?.days_to);
+    const replyDue = replyDueFor(new Date(), shop);
     const claimId = await withTransaction(async (conn) => {
       const [result] = await conn.query(
         `INSERT INTO warranty_claims
@@ -147,6 +148,7 @@ export const createWarrantyClaim = async (req, res) => {
     );
     // Not awaited: the client shouldn't wait for Gmail.
     if (!toPixelPatch) emailShopAboutClaim({ shopId: request.shop_id, requestId, problem, replyDue });
+    if (!toPixelPatch) notifyRepair(requestId, "WARRANTY_CLAIM");
     return res.status(201).json({ success: true, claim_id: claimId, sent_to: toPixelPatch ? "PIXELPATCH" : "SHOP" });
   } catch (err) {
     console.error("createWarrantyClaim:", err.code || err.message);
@@ -254,6 +256,7 @@ export const declineWarrantyClaim = async (req, res) => {
       req.user.id,
       `The shop declined the warranty claim: "${reason}" The client can ask PixelPatch to review it.`
     );
+    notifyRepair(result.claim.request_id, "WARRANTY_DECLINED");
     return res.json({ success: true });
   } catch (err) {
     console.error("declineWarrantyClaim:", err.code || err.message);

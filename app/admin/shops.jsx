@@ -28,6 +28,7 @@ import { categoryLabel } from "../../lib/serviceCategories";
 import { usePagedFetch, useDebouncedValue } from "../../lib/usePagedFetch";
 import { useResponsive } from "../../lib/useResponsive";
 import { COLORS } from "../../constants/theme";
+import { openDaysLabel } from "../../lib/openDays";
 
 const TABS = [
   { key: "PENDING", label: "Waiting" },
@@ -159,7 +160,7 @@ function ShopCard({ shop, isMobile, onApprove, onReject }) {
         </View>
         <View className={isMobile ? "" : "flex-1"}>
           <Detail icon="time-outline" label="Opening hours">
-            {shop.days_from}–{shop.days_to}, {clock(shop.open_time)} to {clock(shop.closing_time)}
+            {openDaysLabel(shop) ?? "Days not listed"}, {clock(shop.open_time)} to {clock(shop.closing_time)}
           </Detail>
           <Detail icon="card-outline" label="Payout account">
             {shop.payout_method

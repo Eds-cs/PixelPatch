@@ -64,6 +64,7 @@ import clientReviewsRoutes from "./routes/clientReviewsRoutes.js";
 
 // routes for disputes
 import disputesRoutes from "./routes/disputes.routes.js";
+import notificationRoutes from "./routes/notifications.js";
 
 // Initialize Express app
 const app = express();
@@ -171,8 +172,17 @@ app.use("/api/client", clientReviewsRoutes);
 // disputes routes
 app.use("/api/disputes", disputesRoutes);
 
+// The bell: in-app notifications (utils/notifications.js)
+app.use("/api/notifications", notificationRoutes);
+
 // PUBLIC SERVICES AND SHOPS
 app.use("/api/public", publicServicesRoutes);
+
+// Addresses no route matched: a plain JSON 404 instead of Express's
+// "Cannot GET ..." page, which names the framework.
+app.use((req, res) => {
+  res.status(404).json({ error: "Not found", message: "Not found" });
+});
 
 // Errors no route handled (bad JSON, refused uploads, anything thrown):
 // answer in JSON like the rest of the API, never with a stack trace.

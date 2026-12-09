@@ -49,7 +49,7 @@ const HINTS = {
 const DELIVERY = { PICKUP: "Pickup", DROPOFF: "Drop-off", ONSITE: "On-site" };
 const PAYMENT_KIND = { FULL: "Full payment", DEPOSIT: "Deposit", BALANCE: "Balance" };
 const DISPUTE = { OPEN: "Dispute open", SHOP_PROPOSED: "Dispute: shop offered", RESOLVED: "Dispute resolved", REJECTED: "Dispute: offer declined" };
-const TYPE = { PHONE: "Phone", LAPTOP: "Laptop", DESKTOP: "PC" };
+const TYPE = { PHONE: "Phone", TABLET: "Tablet", LAPTOP: "Laptop", DESKTOP: "PC" };
 
 const deviceText = (r) =>
   [TYPE[r.device_type], [r.device_brand, r.device_model].filter(Boolean).join(" ") || r.device_name].filter(Boolean).join(" · ") || "Device";

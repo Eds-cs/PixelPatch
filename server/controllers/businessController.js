@@ -1,5 +1,6 @@
 // server/controllers/businessController.js
 import db from "../config/db.js";
+import { openDayIndexes, parseOpenDaysInput } from "../utils/openDays.js";
 import { withTransaction } from "../utils/transaction.js";
 import { resolveShopIdForUser } from "./repairController.js";
 import { SERVICE_AREA, SERVICE_AREA_MESSAGE, canonicalBarangay } from "../utils/serviceArea.js";
@@ -8,7 +9,12 @@ import { DOCUMENT_TYPES, removeUploadedFiles, uploadedDocuments } from "../utils
 import { validateShopTerms } from "../utils/paymentTerms.js";
 import { validateCategory } from "../utils/serviceCategories.js";
 import { ENABLED_PAYOUT_METHODS } from "../utils/payoutMethods.js";
-import { businessEmailProblem, normalizeEmail } from "../utils/emailChecks.js";
+import {
+  BUSINESS_EMAIL_TAKEN_MESSAGE,
+  businessEmailProblem,
+  businessEmailTaken,
+  normalizeEmail,
+} from "../utils/emailChecks.js";
 import { codeKey, emailCodes, emailTokenValid, signEmailToken } from "../utils/businessEmailVerification.js";
 import { CODE_MESSAGES } from "../utils/verificationCodes.js";
 import { LIMITS } from "../utils/inputLimits.js";
@@ -54,6 +60,10 @@ export const sendBusinessEmailCode = async (req, res) => {
   try {
     const problem = await businessEmailProblem(email);
     if (problem) return res.status(400).json({ field: "business_email", message: problem });
+    // Checked before a code is sent, so a taken email gets no email at all.
+    if (await businessEmailTaken(db, email, req.user.id)) {
+      return res.status(409).json({ field: "business_email", message: BUSINESS_EMAIL_TAKEN_MESSAGE });
+    }
 
     const issued = emailCodes.issue(codeKey(req.user.id, email));
     if (issued.tooSoon) {
@@ -130,6 +140,7 @@ async function validateRegistration(body, documents, userId) {
   const email = normalizeEmail(body.business_email);
   const emailProblem = await businessEmailProblem(email);
   if (emailProblem) return bad("business_email", emailProblem);
+  if (await businessEmailTaken(db, email, userId)) return bad("business_email", BUSINESS_EMAIL_TAKEN_MESSAGE);
   if (!emailTokenValid(body.business_email_token, userId, email)) {
     return bad("business_email", "Verify this email with the code we send to it.");
   }
@@ -151,7 +162,14 @@ async function validateRegistration(body, documents, userId) {
   const postalCode = text(body.postal_code);
   if (postalCode && !/^\d{4}$/.test(postalCode)) return bad("postal_code", "Postal code must be 4 digits.");
 
-  if (!DAYS.includes(body.days_from) || !DAYS.includes(body.days_to)) return bad("days", "Choose the days you're open.");
+  // The days open as a set (open_days "Mon,Wed,Fri", since 2026-12-04);
+  // older app versions send a range (days_from .. days_to).
+  const openDays = body.open_days !== undefined
+    ? parseOpenDaysInput(body.open_days)
+    : DAYS.includes(body.days_from) && DAYS.includes(body.days_to)
+      ? parseOpenDaysInput(openDayIndexes({ days_from: body.days_from, days_to: body.days_to }).map((i) => DAYS[i]))
+      : null;
+  if (!openDays) return bad("days", "Choose the days you're open.");
   const openTime = text(body.open_time);
   const closeTime = text(body.close_time);
   if (!TIME_RE.test(openTime)) return bad("open_time", "Choose your opening time.");
@@ -187,7 +205,7 @@ async function validateRegistration(body, documents, userId) {
     if (!Number.isFinite(price) || price <= 0 || price > MAX_PRICE) return bad(f("price"), `${label}: enter a price above 0.`);
     const from = wholeNumber(svc.time_from);
     const to = wholeNumber(svc.time_to);
-    if (!from || !to || from > to) return bad(f("turnaround"), `${label}: enter a turnaround like 1 to 3, with the smaller number first.`);
+    if (!from || !to || from > to) return bad(f("turnaround"), `${label}: enter a repair time like 1 to 3, with the smaller number first.`);
     const unit = text(svc.time_unit).toUpperCase();
     if (!TIME_UNITS.includes(unit)) return bad(f("turnaround"), `${label}: choose hours, days or weeks.`);
     services.push({
@@ -236,7 +254,7 @@ async function validateRegistration(body, documents, userId) {
     data: {
       name, email, phone, description, barangay, street,
       postalCode: postalCode || SERVICE_AREA.postal_code,
-      daysFrom: body.days_from, daysTo: body.days_to, openTime, closeTime,
+      openDays, openTime, closeTime,
       delivery, services,
       payout: { method: payment.payment_method, bankName, accountName, accountNumber, tin },
       terms: shopTerms.terms,
@@ -284,6 +302,7 @@ export const registerBusiness = async (req, res) => {
       }
       // Checked again under the lock, in case another shop took the number meanwhile.
       if (await businessPhoneTaken(conn, data.phone, userId)) return { phoneTaken: true };
+      if (await businessEmailTaken(conn, data.email, userId)) return { emailTaken: true };
 
       const [address] = await conn.query(
         `INSERT INTO addresses (user_id, country, region, province, city, barangay, street, postal_code,
@@ -295,12 +314,13 @@ export const registerBusiness = async (req, res) => {
 
       const [shop] = await conn.query(
         `INSERT INTO shops (user_id, name, description, address_id, phone_number, email, accepts_cash,
-                            default_deposit_percent, open_time, closing_time, days_from, days_to, is_verified,
+                            default_deposit_percent, open_time, closing_time, days_from, days_to, open_days, is_verified,
                             rating_average, current_customer_count, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0.00, 0, NOW(), NOW())`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0.00, 0, NOW(), NOW())`,
         [userId, data.name, data.description, address.insertId, data.phone, data.email,
           data.terms.acceptsCash ? 1 : 0, data.terms.depositPercent, data.openTime, data.closeTime,
-          data.daysFrom, data.daysTo]
+          // days_from/days_to: first and last open day, for older readers.
+          data.openDays[0], data.openDays[data.openDays.length - 1], data.openDays.join(",")]
       );
       const shopId = shop.insertId;
 
@@ -352,6 +372,7 @@ export const registerBusiness = async (req, res) => {
 
     if (result.duplicate) return fail(400, result.duplicate);
     if (result.phoneTaken) return fail(409, PHONE_TAKEN_MESSAGE, "business_phone");
+    if (result.emailTaken) return fail(409, BUSINESS_EMAIL_TAKEN_MESSAGE, "business_email");
 
     return res.json({
       success: true,

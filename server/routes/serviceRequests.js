@@ -10,6 +10,7 @@ import { LIMITS, limitText } from "../utils/inputLimits.js";
 import { ownOrStaffShopIds } from "../utils/staff.js";
 import { preferredDateProblem } from "../utils/preferredDate.js";
 import { removeUploadedFiles } from "../utils/fileSignatures.js";
+import { notifyRepair } from "../utils/notifications.js";
 
 const router = express.Router();
 
@@ -50,7 +51,7 @@ router.post(
         services = [services];
       }
       if (!Array.isArray(services)) services = [];
-      // "Something else / not sure" (since 2026-12-03): no listed service fits,
+      // "Other" (since 2026-12-03): no listed service fits,
       // so the request goes without one. The client describes the problem and
       // the shop prices it in the quotation (a quotation may have no services,
       // like a warranty repair's).
@@ -63,7 +64,7 @@ router.post(
       }
 
         if (services.length === 0 && !otherService) {
-          return refuse(400, { message: "Choose a service, or \"Something else\" if none fits." });
+          return refuse(400, { message: "Choose a service, or \"Other\" if none fits." });
         }
 
       // Preferred date: today up to 30 days ahead, in Philippine time.
@@ -114,7 +115,7 @@ router.post(
       }
 
       // The device must be the client's own, with its type and specifications
-      // (phone, laptop or desktop) so the shop knows what it is repairing.
+      // (phone, tablet, laptop or desktop) so the shop knows what it is repairing.
       const [[device]] = await db.promise().query(
         "SELECT device_type FROM devices WHERE id = ? AND user_id = ? LIMIT 1",
         [device_id, client_id]
@@ -243,6 +244,7 @@ router.post(
         message: "Service request created successfully",
         request_id
       });
+      notifyRepair(request_id, "NEW_REQUEST");
 
     } catch (err) {
       console.error("Service Request Error:", err);

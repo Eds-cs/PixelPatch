@@ -465,7 +465,7 @@ export default function AdminServices() {
             <Text selectable className={`mt-2 text-sm leading-6 ${detail.description ? "text-gray-700" : "text-gray-500"}`}>{detail.description || "No description provided."}</Text>
             <View className="mt-4 gap-1.5 rounded-lg bg-gray-50 p-3">
               <Text className="text-sm text-gray-700"><Text className="font-semibold">Base price: </Text>{money(detail.base_price)}</Text>
-              <Text className="text-sm text-gray-700"><Text className="font-semibold">Turnaround: </Text>{detail.estimated_timeframe || "Not specified"}</Text>
+              <Text className="text-sm text-gray-700"><Text className="font-semibold">Estimated repair time: </Text>{detail.estimated_timeframe || "Not specified"}</Text>
               <Text className="text-sm text-gray-700"><Text className="font-semibold">Methods: </Text>{methodsOf(detail).join(", ") || "None"}</Text>
             </View>
             <View className="mt-3 gap-1">

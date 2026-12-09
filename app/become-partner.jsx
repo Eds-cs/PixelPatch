@@ -26,7 +26,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import Button from "../components/Button";
 import TextField from "../components/TextField";
-import DateField from "../components/DateField";
+import TimeSelect from "../components/TimeSelect";
 import BarangayPicker from "../components/BarangayPicker";
 import ConsentCheckbox from "../components/ConsentCheckbox";
 import PaymentTermsFields from "../components/PaymentTermsFields";
@@ -41,6 +41,7 @@ import { CUSTOM_CATEGORY_MAX, OFFERED_CATEGORIES, categoryLabel } from "../lib/s
 import { BANKS, ENABLED_PAYOUT_METHODS, PAYOUT_LABELS } from "../lib/payoutMethods";
 import { BUSINESS_PRIVACY, BUSINESS_TERMS } from "../lib/policies/business";
 import { COLORS } from "../constants/theme";
+import { clockLabel, openDaysLabel } from "../lib/openDays";
 import {
   PHONE_MAX_LENGTH,
   PHONE_MESSAGE,
@@ -119,7 +120,7 @@ function Chip({ label, selected, onPress, invalid }) {
 // What each step is for, shown in the step list.
 // The line under each step's title.
 const STEP_INTROS = [
-  "Who you are and how PixelPatch reaches you. We check that the business email is yours.",
+  "First, confirm your shop's email. Then tell us your business name and phone.",
   "Your shop must be in Zamboanga City. Clients see your opening hours.",
   "The repairs you offer. An admin approves each service before clients see it.",
   "Where PixelPatch sends your money, and how clients pay you by default.",
@@ -401,8 +402,8 @@ export default function BecomePartner() {
     barangay: "",
     street: "",
     postal_code: "",
-    days_from: "Mon",
-    days_to: "Sat",
+    // Open days as a set, week order (lib/openDays.js).
+    open_days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     open_time: "09:00",
     close_time: "18:00",
   });
@@ -456,7 +457,7 @@ export default function BecomePartner() {
   };
   const setLocField = (k) => (v) => {
     setLoc((s) => ({ ...s, [k]: v }));
-    clearError(k, k === "days_from" || k === "days_to" ? "days" : k);
+    clearError(k, k === "open_days" ? "days" : k);
   };
   const setPayField = (k) => (v) => {
     setPayment((s) => ({ ...s, [k]: v }));
@@ -488,6 +489,7 @@ export default function BecomePartner() {
       if (!loc.street.trim()) e.street = "Enter the shop's street address.";
       if (!loc.barangay) e.barangay = "Choose your shop's barangay in Zamboanga City.";
       if (loc.postal_code.trim() && !/^\d{4}$/.test(loc.postal_code.trim())) e.postal_code = "Postal code must be 4 digits.";
+      if (!loc.open_days.length) e.days = "Choose at least one day you're open.";
       if (!loc.open_time) e.open_time = "Choose your opening time.";
       if (!loc.close_time) e.close_time = "Choose your closing time.";
       else if (loc.open_time && loc.close_time.slice(0, 5) <= loc.open_time.slice(0, 5)) {
@@ -850,109 +852,114 @@ export default function BecomePartner() {
 
         {/* ---------- 1. Business ---------- */}
         {step === 0 ? (
-          <Card title="Business details">
-            <TextField
-              label="Business name"
-              value={biz.business_name}
-              onChangeText={setBizField("business_name")}
-              error={errors.business_name}
-              placeholder="PixelFix Repairs"
-              maxLength={LIMITS.shopName}
-            />
+          emailVerified ? (
+            <Card title="Business details">
+              {/* Verified: the email is shown, with a way to use another. */}
+              <View className="mb-4 flex-row flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2.5">
+                <View className="min-w-0 flex-1 flex-row items-center gap-2">
+                  <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
+                  <Text numberOfLines={1} className="min-w-0 flex-1 text-sm text-gray-800">{normEmail(biz.business_email)}</Text>
+                </View>
+                <Pressable onPress={() => setVerified(null)} accessibilityRole="button" accessibilityLabel="Use a different business email" className="min-h-11 justify-center px-1">
+                  <Text className="text-sm font-semibold text-primary">Change</Text>
+                </Pressable>
+              </View>
+              <TextField
+                label="Business name"
+                value={biz.business_name}
+                onChangeText={setBizField("business_name")}
+                error={errors.business_name}
+                placeholder="PixelFix Repairs"
+                maxLength={LIMITS.shopName}
+              />
 
-            <TextField
-              label="Business email"
-              value={biz.business_email}
-              onChangeText={(v) => {
-                setBizField("business_email")(v);
-                clearError("email_code");
-              }}
-              error={errors.business_email}
-              autoComplete="email"
-              placeholder="shop@gmail.com"
-              autoCapitalize="none"
-              keyboardType="email-address"
-              inputMode="email"
-              maxLength={LIMITS.email}
-              right={
-                emailVerified ? (
-                  <View className="mr-3 flex-row items-center">
-                    <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
-                    <Text className="ml-1 text-xs font-semibold text-emerald-700">Verified</Text>
-                  </View>
-                ) : null
-              }
-            />
-            {!emailVerified ? (
-              <View className="-mt-2 mb-4 rounded-lg bg-gray-50 p-3">
-                <Text className="mb-2 text-xs leading-5 text-gray-600">
-                  We send a code to this email to make sure it&apos;s real and that your shop receives our messages.
-                </Text>
+              <TextField
+                label="Business phone"
+                value={biz.business_phone}
+                onChangeText={(value) => setBizField("business_phone")(cleanPhoneInput(value))}
+                error={errors.business_phone || phoneProblem(biz.business_phone)}
+                placeholder={PHONE_PLACEHOLDER}
+                keyboardType="phone-pad"
+                inputMode="tel"
+                maxLength={PHONE_MAX_LENGTH}
+              />
+              <Text className="-mt-2 mb-4 text-xs text-gray-500">
+                Your shop&apos;s own number. It can&apos;t be one another shop or PixelPatch account already uses.
+              </Text>
+
+              <TextField
+                label="About your shop"
+                value={biz.description}
+                onChangeText={setBizField("description")}
+                error={errors.description}
+                placeholder="What you repair, your experience, brands you specialise in…"
+                multiline
+                numberOfLines={4}
+                maxLength={LIMITS.shopDescription}
+                style={{ minHeight: 96, textAlignVertical: "top" }}
+              />
+              <Text className="-mt-2 text-xs text-gray-500">
+                Customers see this on your shop page. {biz.description.trim().length}/1000, at least 20.
+              </Text>
+            </Card>
+          ) : (
+            <Card title="Verify your business email" hint="We'll send a 6-digit code to make sure the email is real and your shop gets our messages.">
+              <TextField
+                label="Business email"
+                value={biz.business_email}
+                onChangeText={(v) => {
+                  setBizField("business_email")(v);
+                  clearError("email_code");
+                }}
+                error={errors.business_email}
+                autoComplete="email"
+                placeholder="shop@gmail.com"
+                autoCapitalize="none"
+                keyboardType="email-address"
+                inputMode="email"
+                maxLength={LIMITS.email}
+                onSubmitEditing={() => (codeSentTo === normEmail(biz.business_email) || cooldown > 0 ? null : sendCode())}
+              />
+              {codeSentTo && codeSentTo === normEmail(biz.business_email) ? (
+                <View>
+                  {emailNote ? <Text className="mb-3 text-sm leading-5 text-gray-700">{emailNote}</Text> : null}
+                  <TextField
+                    label="6-digit code"
+                    value={emailCode}
+                    onChangeText={(v) => {
+                      setEmailCode(v.replace(/\D/g, "").slice(0, 6));
+                      clearError("email_code");
+                    }}
+                    error={errors.email_code}
+                    placeholder="123456"
+                    keyboardType="number-pad"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    onSubmitEditing={() => (emailCode.length === 6 ? verifyCode() : null)}
+                  />
+                  <Button title="Verify email" loading={verifyingCode} disabled={emailCode.length !== 6} onPress={verifyCode} />
+                  <Pressable
+                    onPress={sendCode}
+                    disabled={cooldown > 0 || sendingCode}
+                    accessibilityRole="button"
+                    className="mt-2 min-h-11 items-center justify-center"
+                  >
+                    <Text className={`text-sm font-semibold ${cooldown > 0 || sendingCode ? "text-gray-500" : "text-primary"}`}>
+                      {cooldown > 0 ? `Resend code in ${cooldown}s` : sendingCode ? "Sending…" : "Resend code"}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : (
                 <Button
-                  title={
-                    cooldown > 0
-                      ? `Resend code in ${cooldown}s`
-                      : codeSentTo === normEmail(biz.business_email)
-                      ? "Resend code"
-                      : "Send code"
-                  }
-                  variant="outline"
+                  title={cooldown > 0 ? `Send code in ${cooldown}s` : "Send code"}
                   loading={sendingCode}
                   disabled={cooldown > 0 || sendingCode || !biz.business_email.trim()}
                   onPress={sendCode}
                 />
-                {codeSentTo && codeSentTo === normEmail(biz.business_email) ? (
-                  <View className="mt-3">
-                    {emailNote ? <Text className="mb-2 text-xs text-teal-800">{emailNote}</Text> : null}
-                    <TextField
-                      label="6-digit code"
-                      value={emailCode}
-                      onChangeText={(v) => {
-                        setEmailCode(v.replace(/\D/g, "").slice(0, 6));
-                        clearError("email_code");
-                      }}
-                      error={errors.email_code}
-                      placeholder="123456"
-                      keyboardType="number-pad"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                    />
-                    <Button title="Verify email" loading={verifyingCode} disabled={emailCode.length !== 6} onPress={verifyCode} />
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
-
-            <TextField
-              label="Business phone"
-              value={biz.business_phone}
-              onChangeText={(value) => setBizField("business_phone")(cleanPhoneInput(value))}
-              error={errors.business_phone || phoneProblem(biz.business_phone)}
-              placeholder={PHONE_PLACEHOLDER}
-              keyboardType="phone-pad"
-              inputMode="tel"
-              maxLength={PHONE_MAX_LENGTH}
-            />
-            <Text className="-mt-2 mb-4 text-xs text-gray-500">
-              Your shop&apos;s own number. It can&apos;t be one another shop or PixelPatch account already uses.
-            </Text>
-
-            <TextField
-              label="About your shop"
-              value={biz.description}
-              onChangeText={setBizField("description")}
-              error={errors.description}
-              placeholder="What you repair, your experience, brands you specialise in…"
-              multiline
-              numberOfLines={4}
-              maxLength={LIMITS.shopDescription}
-              style={{ minHeight: 96, textAlignVertical: "top" }}
-            />
-            <Text className="-mt-2 text-xs text-gray-500">
-              Customers see this on your shop page. {biz.description.trim().length}/1000, at least 20.
-            </Text>
-          </Card>
+              )}
+            </Card>
+          )
         ) : null}
 
         {/* ---------- 2. Location ---------- */}
@@ -990,25 +997,39 @@ export default function BecomePartner() {
             </Card>
 
             <Card title="Opening hours" invalid={Boolean(errors.days)}>
-              <Text className="mb-1.5 text-sm font-medium text-gray-700">Open from</Text>
-              <View className="mb-3 flex-row flex-wrap">
-                {DAYS.map((d) => (
-                  <Chip key={`from-${d}`} label={d} selected={loc.days_from === d} onPress={() => setLocField("days_from")(d)} />
-                ))}
+              <Text className="mb-1.5 text-sm font-medium text-gray-700">Days open</Text>
+              {/* One row: tap each day the shop is open. */}
+              <View className="flex-row gap-1.5" accessibilityRole="none">
+                {DAYS.map((d) => {
+                  const on = loc.open_days.includes(d);
+                  return (
+                    <Pressable
+                      key={d}
+                      onPress={() =>
+                        setLocField("open_days")(on ? loc.open_days.filter((x) => x !== d) : DAYS.filter((x) => x === d || loc.open_days.includes(x)))
+                      }
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: on }}
+                      accessibilityLabel={d}
+                      className={`min-h-11 flex-1 items-center justify-center rounded-lg border ${
+                        on ? "border-primary bg-primary" : errors.days ? "border-red-500 bg-white" : "border-gray-300 bg-white active:bg-gray-100"
+                      }`}
+                    >
+                      <Text className={`text-sm font-semibold ${on ? "text-white" : "text-gray-700"}`}>{isMobile ? d.slice(0, 2) : d}</Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-              <Text className="mb-1.5 text-sm font-medium text-gray-700">Open until</Text>
-              <View className="mb-3 flex-row flex-wrap">
-                {DAYS.map((d) => (
-                  <Chip key={`to-${d}`} label={d} selected={loc.days_to === d} onPress={() => setLocField("days_to")(d)} />
-                ))}
-              </View>
+              <Text className="mb-4 mt-1.5 text-sm text-gray-600">
+                {loc.open_days.length ? `Open ${openDaysLabel(loc.open_days.map((d) => DAYS.indexOf(d)))}` : "Tap the days you're open."}
+              </Text>
               <FieldError message={errors.days} />
               <View className="flex-row flex-wrap gap-3">
                 <View className="flex-1" style={{ minWidth: 140 }}>
-                  <DateField label="Opens at" mode="time" value={loc.open_time} onChange={setLocField("open_time")} error={errors.open_time} />
+                  <TimeSelect label="Opens at" value={loc.open_time} onChange={setLocField("open_time")} error={errors.open_time} />
                 </View>
                 <View className="flex-1" style={{ minWidth: 140 }}>
-                  <DateField label="Closes at" mode="time" value={loc.close_time} onChange={setLocField("close_time")} error={errors.close_time} />
+                  <TimeSelect label="Closes at" value={loc.close_time} onChange={setLocField("close_time")} error={errors.close_time} />
                 </View>
               </View>
             </Card>
@@ -1108,7 +1129,7 @@ export default function BecomePartner() {
                     inputMode="decimal"
                   />
 
-                  <Text className="mb-1.5 text-sm font-medium text-gray-700">Turnaround</Text>
+                  <Text className="mb-1.5 text-sm font-medium text-gray-700">Estimated repair time</Text>
                   <View className="flex-row gap-3">
                     <View className="flex-1">
                       <TextField
@@ -1312,7 +1333,7 @@ export default function BecomePartner() {
                 label="Location and hours"
                 value={[
                   [loc.street.trim(), loc.barangay].filter(Boolean).join(", "),
-                  `${loc.days_from} to ${loc.days_to}, ${loc.open_time.slice(0, 5)} to ${loc.close_time.slice(0, 5)}`,
+                  `${openDaysLabel(loc.open_days.map((d) => DAYS.indexOf(d))) ?? "No days"}, ${clockLabel(loc.open_time)} to ${clockLabel(loc.close_time)}`,
                 ].filter(Boolean).join(" · ")}
                 onEdit={() => openStep(1)}
               />
@@ -1356,7 +1377,7 @@ export default function BecomePartner() {
 
         <View className={`mt-2 ${isMobile ? "" : "flex-row justify-end"}`}>
           <View style={isMobile ? undefined : { minWidth: 240 }}>
-            {step < STEPS.length - 1 ? (
+            {step === 0 && !emailVerified ? null : step < STEPS.length - 1 ? (
               <Button title={`Continue to ${STEPS[step + 1]}`} loading={busy} onPress={next} />
             ) : (
               <Button title="Submit application" loading={busy} onPress={submit} />

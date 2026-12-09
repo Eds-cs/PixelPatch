@@ -4,12 +4,16 @@
 // (agreed 2026-12-01). Keep in sync with lib/birthdate.js.
 
 export const MIN_AGE = 18;
+// Birthdays are accepted from January 1, 100 years ago (the app's picker
+// offers the same years).
+export const MAX_AGE = 100;
 
 export const BIRTHDATE_MESSAGE = "Please enter a valid birthday.";
 export const UNDER_AGE_MESSAGE = `You must be at least ${MIN_AGE} years old to use PixelPatch.`;
 
 /*
-  Accepts "YYYY-MM-DD" for a real calendar day between 1900 and today.
+  Accepts "YYYY-MM-DD" for a real calendar day from January 1, MAX_AGE
+  years ago, up to today.
   Returns the normalized string, or null when it is missing or invalid.
 */
 export function parseBirthdate(value) {
@@ -19,7 +23,8 @@ export function parseBirthdate(value) {
   const date = new Date(Date.UTC(year, month - 1, day));
   const isRealDay =
     date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-  if (!isRealDay || year < 1900 || date > new Date()) return null;
+  const now = new Date();
+  if (!isRealDay || year < now.getUTCFullYear() - MAX_AGE || date > now) return null;
   return `${match[1]}-${match[2]}-${match[3]}`;
 }
 

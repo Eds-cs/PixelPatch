@@ -35,6 +35,9 @@ export default function BarangayPicker({
   // When given, the list ends with an "I'm not in Zamboanga City" option.
   onOutsideArea,
   className = "",
+  // Optional: ({ open }) => element. Replaces the label and field (e.g. a
+  // filter chip that opens the same list).
+  renderTrigger,
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -55,9 +58,11 @@ export default function BarangayPicker({
   };
 
   return (
-    <View className={`mb-4 ${className}`}>
-      {label ? <Text className="mb-1.5 text-sm font-medium text-gray-700">{label}</Text> : null}
+    <View className={renderTrigger ? className : `mb-4 ${className}`}>
+      {renderTrigger ? renderTrigger({ open: () => setOpen(true) }) : null}
+      {!renderTrigger && label ? <Text className="mb-1.5 text-sm font-medium text-gray-700">{label}</Text> : null}
 
+      {renderTrigger ? null : (
       <Pressable
         onPress={() => setOpen(true)}
         disabled={disabled}
@@ -76,6 +81,7 @@ export default function BarangayPicker({
         </Text>
         <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
       </Pressable>
+      )}
 
       {error ? <Text className="mt-1 text-sm text-red-600">{error}</Text> : null}
 
