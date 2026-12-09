@@ -24,6 +24,7 @@ import { findOrCreateChat } from "../controllers/chatController.js";
 import { broadcastMessage } from "../sockets/chatSocket.js";
 import { hideContactInfo } from "./contactFilter.js";
 import { loadPaymentState } from "./paymentPlan.js";
+import { notifyRepair } from "./notifications.js";
 import { warrantyInfo } from "./warranty.js";
 
 const query = (sql, params = []) => db.promise().query(sql, params).then(([rows]) => rows);
@@ -157,6 +158,8 @@ export async function postRepairConfirmation(requestId, actorUserId) {
     const built = await buildRepairConfirmation(requestId);
     if (!built) return;
     const { row, card } = built;
+    // The bell first: it shouldn't wait on (or be lost with) the card.
+    await notifyRepair(row.id, card.warranty_of ? "WARRANTY_REPAIR_CREATED" : "REQUEST_ACCEPTED");
     await postCard(row, actorUserId, card, `${card.warranty_of ? "Warranty repair" : "Repair"} #${row.id} confirmed by ${row.shop_name}.`);
   } catch (err) {
     console.error("repair confirmation card:", err.code || err.message);
@@ -261,6 +264,20 @@ async function stageDetails(stage, row, extra) {
 }
 
 /**
+ * The bell for a card's stage (utils/notifications.js). A cash balance is
+ * confirmed by the shop itself, so the owner isn't told about it.
+ */
+async function notifyStage(requestId, stage, extra) {
+  if (stage === "PAYMENT_RECEIVED") {
+    if (extra.method !== "CASH") await notifyRepair(requestId, "PAYMENT_RECEIVED", { kind: extra.kind, amount: extra.amount });
+    return;
+  }
+  if (["QUOTE_SENT", "PAYMENT_DUE", "REPAIR_STARTED", "REPAIR_COMPLETED"].includes(stage)) {
+    await notifyRepair(requestId, stage, extra);
+  }
+}
+
+/**
  * Posts a REPAIR_UPDATE card (see the top of this file). `extra` carries what
  * only the caller knows (PAYMENT_RECEIVED: { kind, amount, method }).
  */
@@ -268,6 +285,7 @@ export async function postRepairUpdate(requestId, actorUserId, stage, extra = {}
   try {
     const ctx = await cardContext(requestId);
     if (!ctx) return;
+    await notifyStage(ctx.row.id, stage, extra);
     const details = await stageDetails(stage, ctx.row, extra);
     if (!details) return;
     await postCard(

@@ -26,7 +26,7 @@ const STEPS = [
   {
     icon: "card-outline",
     title: "Pay securely",
-    body: "Once the shop issues a payment link, tap Pay now on the repair. Payment is confirmed by our payment provider, so the status updates on its own.",
+    body: "After you approve the quotation, tap Pay on the repair: the deposit before work starts, the rest when it's done. Payment is confirmed by our payment provider, so the status updates on its own.",
   },
   {
     icon: "star-outline",
@@ -43,6 +43,10 @@ const FAQ = [
   {
     q: "Can I message the shop?",
     a: "Yes. The Messages tab holds a conversation for each shop you've dealt with, and messages arrive in real time.",
+  },
+  {
+    q: "I don't have GCash. How do I pay?",
+    a: "You don't need GCash. The payment page also takes Maya, GrabPay and ShopeePay, debit and credit cards, online banking, QR Ph from any bank app, and cash at 7-Eleven, Cebuana and other outlets (you get a code to pay with). If the shop accepts cash, you can also pay the balance in cash when you get your device back.",
   },
   {
     q: "Something's wrong with my repair.",

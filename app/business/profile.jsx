@@ -16,6 +16,7 @@ import { useShop } from "../../lib/shop";
 import { useAuth } from "../../lib/auth";
 import { shopTermsLabel, shopTermsProblem } from "../../lib/paymentTerms";
 import { COLORS } from "../../constants/theme";
+import { openDaysLabel } from "../../lib/openDays";
 
 function WarrantyOptions({ shop, onSaved }) {
   const saved = formFromShop(shop);
@@ -202,7 +203,7 @@ export default function BusinessProfile() {
         <Row
           icon="calendar-outline"
           label="Days"
-          value={shop?.days_from && shop?.days_to ? `${shop.days_from} - ${shop.days_to}` : null}
+          value={openDaysLabel(shop)}
         />
         <Row icon="call-outline" label="Shop phone" value={shop?.phone_number} />
         <Row icon="mail-outline" label="Shop email" value={shop?.email} />

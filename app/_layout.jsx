@@ -11,6 +11,7 @@ import * as WebBrowser from "expo-web-browser";
 
 import { AuthProvider, useAuth } from "../lib/auth";
 import { SocketProvider } from "../lib/socket";
+import { NotificationsProvider } from "../lib/notifications";
 import { ServiceAreaProvider, useServiceArea } from "../lib/serviceArea";
 import { COLORS } from "../constants/theme";
 import WebHeader from "../components/WebHeader";
@@ -168,8 +169,10 @@ export default function RootLayout() {
           <StaffProvider>
           <ServiceAreaProvider>
             <SocketProvider>
-              <StatusBar style="dark" />
-              <RootNavigator />
+              <NotificationsProvider>
+                <StatusBar style="dark" />
+                <RootNavigator />
+              </NotificationsProvider>
             </SocketProvider>
           </ServiceAreaProvider>
           </StaffProvider>

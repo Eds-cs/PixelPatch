@@ -51,7 +51,7 @@ router.post(
   authRequired,
   upload.single("photo"),
   (req, res) => {
-    // Phone, laptop or desktop (CPU), with that type's specifications.
+    // Phone, tablet, laptop or desktop (CPU), with that type's specifications.
     const device = validateDevice(req.body);
     if (device.error) return res.status(400).json({ message: device.error });
     const { columns } = device;

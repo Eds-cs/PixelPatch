@@ -134,6 +134,15 @@ Includes areas such as:
 * Chats
 * Profile
 
+The home page (`app/(tabs)/index.jsx`) keeps its design (the owner likes
+it; a redesign was reverted on 2026-12-04): signed-in clients get the
+dashboard strip (active repair, quick actions) above the same page visitors
+see. Its search opens `/services?q=...` with the search applied (Enter or
+"See all results"); the Services page matches with `lib/search.js`.
+"Top-rated shops" lists only shops that can take a request right now
+(`GET /public/shops?bookable=1`: owner not suspended, an approved service and
+a delivery method; since 2026-12-09).
+
 ```text
 app/business/
 ```
@@ -267,6 +276,71 @@ Prefer existing project styling patterns.
 The application currently primarily targets a light interface.
 
 Do not perform project-wide visual redesigns unless explicitly requested.
+
+## Design standard: PRIORITIZE these (decided 2026-12-01, reaffirmed 2026-12-04)
+
+Every UI change is held to these two references. Prioritize their design
+ideas over generic defaults:
+
+* **impeccable**: https://github.com/pbakaus/impeccable — the main standard
+  for every PixelPatch screen (app UI, native iOS/Android, web).
+* **taste-skill**: https://github.com/Leonxlnx/taste-skill — for the public,
+  "selling" pages (home, services, shop and service pages, about, the
+  become-a-partner pitch).
+
+Use their principles, not their tooling (their scripts target plain web
+pages; PixelPatch is Expo + NativeWind). Decisions in this file still win
+(e.g. policy pop-ups, the teal theme). Refine the existing look; redesign only
+when asked. The goal: PixelPatch looks designed, not generic or AI-made.
+
+**Pick the mode per screen** (impeccable):
+
+* **Operate** (repairs, chats, business/staff/admin portals, forms,
+  settings): the job comes first. Standard controls and navigation,
+  predictable layout, steady density. Colour means action, state or
+  selection, never decoration.
+* **Read** (help, policies, about): structured for reading, lines of about
+  45-75 characters.
+* **Persuade** (home, shop pages, become-a-partner): a clear point of view;
+  taste-skill applies. Say plainly what PixelPatch does, for whom and where
+  (Zamboanga City), with one hard fact on the first screen; real photos of
+  real repair work over illustrations; one main action per screen; at most
+  one or two deliberate motion moments.
+
+**Quality floor** (check on the rendered screen):
+
+* Contrast: body text and placeholders at least 4.5:1, large text 3:1; on a
+  coloured surface, tint secondary text from that colour, not plain grey.
+* Spacing: tight within a group, generous between groups, more space above
+  a heading than below; 4-point scale.
+* Type: clear size/weight steps; body at least 16px on phones (14px only for
+  truly secondary text); the same roles look the same on every screen.
+* Every state designed: default, pressed/hover, focus, disabled, loading,
+  error, empty, success, long and missing content, slow or offline.
+* Copy: buttons name the action (verb + object); errors say what failed and
+  how to fix it; destructive actions name the thing and the consequence;
+  labels stay visible (placeholders are examples); say each thing once;
+  never blame the user; no jokes about money, deletion or privacy.
+* Elevation: a border OR a shadow, not both; cards 12-16px radius, pills only
+  for small controls; never a card inside a card.
+* Touch targets at least 44px; respect safe areas and the keyboard; on
+  tablet/desktop restructure (side rail, list + detail) instead of stretching
+  the phone layout.
+
+**Never** (both references):
+
+* A small label above a heading ("eyebrow"); numbered sections (01/02/03)
+  unless the order matters.
+* Pages built from grids of identical icon + heading + text cards; the big
+  "hero number" template; decorative sparklines or progress rings.
+* Gradient text; glass/blur as decoration; a coloured stripe down one side
+  of a rounded box (use a full border, a tint or a leading icon); hard
+  offset shadows.
+* Emoji or text symbols as icons: use Ionicons.
+* Violet/purple gradients; one default font for everything.
+* Doodle illustrations, fake grain, decorative grid or stripe backgrounds.
+* Fade-in on every card, parallax, scroll-jacking, tilt effects, carousels.
+* Invented reviews, customers, numbers or claims.
 
 ## Required responsive UI behavior
 
@@ -590,6 +664,16 @@ The staff portal for shop members with their own account (section 20,
 "Shop members").
 
 ```text
+/notifications
+```
+
+The bell (since 2026-12-04): `GET /notifications?before=<id>` (30 at a
+time, `{ notifications, unread, has_more }`), `GET /notifications/unread`,
+`POST /notifications/:id/read`, `POST /notifications/read-all`,
+`DELETE /notifications/:id` (remove one) and `DELETE /notifications` (clear
+all; both since 2026-12-09). See "Notifications" in section 25.
+
+```text
 /upload/photo
 ```
 
@@ -772,7 +856,7 @@ The repair is awaiting a decision from the business.
 Request form rules (since 2026-12-03, `app/request/[shopId].jsx`,
 `server/routes/serviceRequests.js`):
 
-* **Services:** at least one listed service, OR "Something else / not sure"
+* **Services:** at least one listed service, OR "Other"
   (`other_service = "1"`), which sends the request with no service: the
   client describes the problem and the shop prices it in the quotation. The
   business repair page explains this to the shop.
@@ -842,7 +926,7 @@ Quotation parts may be stored separately.
 
 **Total (since 2026-12-03):** services on the request + parts + one optional
 "Labour / custom work" line (`labor_fee` with `labor_note`), so a shop can
-price work no listed service covers (e.g. a "Something else / not sure"
+price work no listed service covers (e.g. an "Other"
 request). Parts and labour are whole pesos, ₱0 to ₱1,000,000, up to 20 parts
 (`server/utils/quotationLines.js`). A ₱0 total is refused unless the request
 is a warranty repair, because a ₱0 quotation is paid in full the moment the
@@ -1103,7 +1187,11 @@ bcryptjs
 * **Adults only:** every client account must be 18 or older (agreed
   2026-12-01). `checkBirthdate` in `server/utils/birthdate.js` (mirror:
   `lib/birthdate.js`) is checked on register and on "Finish setting up";
-  the date picker doesn't offer later dates.
+  the date picker doesn't offer later dates, and nothing earlier than
+  January 1, 100 years ago (`MAX_AGE`, both files; since 2026-12-09).
+  `components/DateField.jsx` never starts with a day chosen: Confirm stays
+  disabled until the user taps a day (it used to save the starting date,
+  e.g. Jan 1, 2000, when nothing was picked).
 * **Email sign-up** (`app/(auth)/signup.jsx`) is one question per screen:
   name, birthday, barangay, mobile, email (`POST /auth/signup/start` sends
   the code; disposable and non-existent domains are refused by
@@ -1134,6 +1222,10 @@ bcryptjs
 * **Code emails** (sign-up, password reset, business email) share one
   design: `codeEmail` in `server/utils/codeEmail.js` (HTML plus a plain-text
   copy, the code in the subject). Use it for any new one-time-code email.
+  All email goes out from PixelPatch's own no-reply account, never a
+  personal one (`server/config/mail.js`: Gmail by default, any SMTP
+  provider with `EMAIL_HOST`; see section 28). `npm --prefix server run
+  mail:check` signs in and shows the sender without sending anything.
 * **Terms and Privacy** text lives in `lib/policies/client.js` and always
   opens in a pop-up (see "Terms and privacy policies are always pop-ups" in
   section 6).
@@ -1187,6 +1279,14 @@ Web may use:
 * localStorage
 * sessionStorage
 
+Since 2026-12-04 every sign-in is kept until the user signs out (no "Keep
+me signed in" box; on the web it lives in localStorage, so a new tab or a
+reopened browser stays signed in, and older tab-only sessions are moved
+there on start). Signing out (`confirmSignOut`) opens the home page. Sign in
+from the header goes to the role's start page (clients: the assistant);
+only flows that need an account (e.g. "Sign in to request a repair",
+account-only pages) pass `redirect` to come back.
+
 Do not build separate authentication storage logic into individual screens.
 
 Use the shared authentication infrastructure.
@@ -1215,8 +1315,8 @@ Each role has its own portal:
   2026-11-23 a business account is ALSO a customer: it can browse the client
   screens and request repairs, chat and pay at other shops, never its own
   (the server refuses requests to, and chats with, the caller's own shop).
-  The header shows "My shop" on the customer side and "Browse PixelPatch" in
-  the portal; `/business/messages` lists the shop's customer chats and `/chat`
+  The header shows "Switch to shop view" on the customer side and "Switch to
+  customer view" in the portal (staff: "Switch to staff portal"); `/business/messages` lists the shop's customer chats and `/chat`
   the owner's own chats as a customer.
 
 Admin APIs must use `adminRequired`, never just the JWT's `role_id`. An admin is
@@ -1233,7 +1333,9 @@ ownership and authorization behavior.
    `service.1.price`, `documents.BUSINESS_PERMIT`); the app highlights that
    input in red and jumps to its step. Optional inputs are labelled
    "(optional)".
-   * Business: name, email, phone, description of the shop (20 to 1000 characters).
+   * Business: the form opens with ONLY the business email and its code
+     (since 2026-12-04); name, phone and description (20 to 1000
+     characters) appear once the email is verified.
      - The business email must be real: disposable inboxes and domains that
        can't receive mail are refused (`server/utils/emailChecks.js`), and the
        applicant must enter a 6-digit code sent to it
@@ -1245,9 +1347,19 @@ ownership and authorization behavior.
        account (the applicant's own number is allowed):
        `businessPhoneTaken` in `server/utils/phone.js`, checked on Continue
        (`POST /business-register/check-phone`) and again on submit.
+     - The business email follows the same rule (since 2026-12-09): it
+       can't be another shop's email (approved or pending) or another
+       person's account email; the applicant's own account email is
+       allowed. `businessEmailTaken` in `server/utils/emailChecks.js`,
+       checked before a code is sent (so no email goes out), on submit,
+       and again inside the save transaction.
    * Location: the shop's address, which MUST be in Zamboanga City (a
      barangay from `server/utils/serviceArea.js`; city/province/region are
-     set by the server), plus open days and hours.
+     set by the server), plus open days and hours. Days are one row of
+     Mon-Sun toggles saved as `shops.open_days` ("Mon,Wed,Fri"; helpers
+     `server/utils/openDays.js` / `lib/openDays.js`, which also read older
+     shops' `days_from`..`days_to`). Times use `components/TimeSelect.jsx`
+     (a list every 30 minutes under the field).
    * Services: how customers reach the shop (drop-off, pickup, on-site; at
      least one; saved to `shop_service_types` and each service's `accepts_*`),
      and each service's device, name, description, price and turnaround.
@@ -1569,6 +1681,16 @@ callback (verified with Xendit) also marks the row `FAILED`.
 Payouts (rule 6) must skip `gateway = 'CASH'` rows: that money went straight
 to the shop.
 
+**Ways to pay online (since 2026-12-04).** Invoices don't restrict the
+method, so Xendit's checkout offers everything switched on in the account
+(all methods: e-wallets, cards, online banking, QR Ph, over-the-counter such
+as 7-Eleven, pay later). A client doesn't need GCash (GCash is only the
+shops' payout method). The app lists them with `ONLINE_PAYMENT_WAYS` in
+`lib/paymentTerms.js` (`components/PaymentMethodsNote.jsx`: quotation while
+undecided, the repair's Payment card when something is due; one line on the
+shop page; Help and client Terms). Keep that list to what's switched on in
+Xendit.
+
 ---
 
 # 21. Business ownership is separate from role ID
@@ -1753,6 +1875,39 @@ client, owner or staff).
 * Saving a card is retried once; a card that still fails is logged and
   skipped (the action behind it has already succeeded).
 * Never put phone numbers or emails in a card (see below).
+
+## Notifications (since 2026-12-04)
+
+An in-app bell for **clients and shop owners** (not admins; staff only as
+clients for now). No push or email yet.
+
+* Server: `server/utils/notifications.js`. `notifyRepair(requestId, EVENT,
+  extra)` picks who is told (owner, client or both) and the link;
+  `notifyDispute`, `notifyChatMessage`, `notifyServiceReview`, `notifyUser`
+  for the rest. All best effort (never throw, never undo the action). Each
+  signed-in socket joins `user_<id>`; a change emits `notifications_updated
+  { unread }`.
+* Events: owner: new request, quotation approved, client cancelled, online
+  payment received (never cash: the shop confirmed it), dispute opened /
+  offer accepted / declined, warranty claim, review, service live/rejected,
+  shop approved/rejected. Client: accepted, declined, withdrawn, quotation
+  ready, payment due, started, completed, shop replied to dispute, warranty
+  declined, warranty repair set up. Admin decisions on disputes and warranty
+  claims tell both. The repair-card stages (`postRepairConfirmation`,
+  `postRepairUpdate`) notify too, so new card stages should get an event.
+* Chat messages: one unread notification per chat (`group_key = chat:<id>`),
+  updated with the latest message; a chat handed to a member doesn't notify
+  the owner.
+* App: `lib/notifications.jsx` (count), `components/NotificationBell.jsx`
+  (WebHeader; the native shop/staff drawer header). The list is a dropdown
+  pop-up under the bell (`components/NotificationsPanel.jsx`), never a page
+  (decided 2026-12-04): anchored to the bell on tablet/desktop, full width
+  under the header on phones. Tapping one marks it read and opens the link.
+* History (since 2026-12-09): read notifications stay in the list (older
+  ones under "Show older notifications") until the user removes them: the ✕
+  on a row removes that one; "Clear all" at the bottom of the panel asks
+  first, then removes every one. Removed rows are deleted.
+* Never put phone numbers, emails or street addresses in a notification.
 
 ## Keeping clients and shops on PixelPatch (since 2026-11-27)
 
@@ -1948,7 +2103,9 @@ accepted any file from anyone, signed in or not. Rules now:
 Other input rules: SQL values always go through `?` placeholders (dynamic SQL
 pieces must be fixed strings chosen by code); `users.photo_url` must be an
 `/uploads/...` path or an `https://` URL; the server's final error handler
-answers JSON and never returns stack traces or raw database errors.
+answers JSON and never returns stack traces or raw database errors. An
+address no route matches gets `404 { error: "Not found" }`, not Express's
+"Cannot GET ..." page (since 2026-12-09).
 
 ---
 
@@ -2003,6 +2160,10 @@ TRUST_PROXY         (set behind a reverse proxy, so per-IP limits see the visito
 
 EMAIL_USER
 EMAIL_PASS
+EMAIL_HOST          (optional: the provider's SMTP server; not set = Gmail)
+EMAIL_PORT          (optional, default 587; 465 = SSL)
+EMAIL_FROM          (optional sender address when it differs from EMAIL_USER)
+EMAIL_FROM_NAME     (optional, default "PixelPatch")
 
 XENDIT_SECRET_KEY
 XENDIT_WEBHOOK_TOKEN
@@ -2774,7 +2935,10 @@ id
 payment_id        FK -> payments.id  ON DELETE CASCADE ON UPDATE CASCADE
 type              enum('PARTIAL','FULL') NOT NULL   (FULL for kind FULL, PARTIAL for a deposit or balance)
 status            enum('PAID','PROCESSING','PARTIALLY_PAID') NOT NULL
-method            enum('GCASH','MAYA','CARD') NOT NULL
+method            enum('GCASH','MAYA','CARD','EWALLET','BANK','QRPH','OTC','PAYLATER','OTHER') NOT NULL
+                  (how the client paid, from the webhook's payment_method/payment_channel;
+                   values after CARD added 2026-12-04, server/sql/2026-12-04_payment_detail_methods.sql;
+                   older non-GCash rows may say CARD wrongly)
 transaction_ref   varchar(255) NOT NULL
 created_at        datetime NOT NULL DEFAULT current_timestamp()
 updated_at        datetime NULL
@@ -2872,7 +3036,9 @@ default_deposit_percent  tinyint unsigned NOT NULL DEFAULT 100 (0-100, CHECK; ad
 default_warranty_value, default_warranty_unit, default_warranty_coverage, default_warranty_exclusions
                          NULL   (the shop's usual warranty; value NULL = none; added 2026-11-28)
 open_time, closing_time  time NOT NULL
-days_from, days_to       varchar(255) NOT NULL
+days_from, days_to       varchar(255) NOT NULL   (older shops: "Monday"; newer: "Mon"; first/last open day)
+open_days                varchar(30) NULL   ("Mon,Wed,Fri"; NULL = use days_from..days_to; added 2026-12-04,
+                         server/sql/2026-12-04_shop_open_days.sql)
 is_verified              tinyint(1) NOT NULL   (0 = pending, 1 = verified)
 rating_average           decimal(3,2) NOT NULL
 current_customer_count   int NOT NULL DEFAULT 0
@@ -2911,14 +3077,17 @@ Referenced by `shops.address_id` and `service_requests.pickup_address_id`.
 ```text
 id
 user_id         int NOT NULL   No FK
-device_type     enum('PHONE','LAPTOP','DESKTOP') NULL   (added 2026-11-23; NULL = older device)
+device_type     enum('PHONE','TABLET','LAPTOP','DESKTOP') NULL   (added 2026-11-23; NULL = older device;
+                TABLET added 2026-12-09, server/sql/2026-12-09_device_type_tablet.sql)
 name, model, serial_number, model_number, brand   varchar(255) NOT NULL
 specs           longtext NULL   (JSON of type-specific specs, added 2026-11-23)
 photo_url       longtext NULL
 created_at, updated_at   datetime NOT NULL
 ```
 
-PixelPatch repairs phones, laptops and desktop computers ("CPU" = system unit).
+PixelPatch repairs phones, tablets, laptops and desktop computers ("CPU" =
+system unit). Tablets became a device type on 2026-12-09, because shops list
+Tablet services.
 The specification fields per type, and which are required, live in
 `server/utils/deviceSpecs.js` (validation) and `lib/deviceSpecs.js` (form and
 display); keep them in sync. Since 2026-12-03 only brand and model are
@@ -3056,6 +3225,24 @@ timestamp        datetime NOT NULL
 
 There is no `messages` table.
 
+### notifications
+
+```text
+id
+user_id     FK -> users.id
+type        varchar(40) NULL    (NEW_REQUEST, QUOTE_SENT, NEW_MESSAGE, ...)
+title       varchar(150) NULL
+message     text NULL           (the second line)
+link        varchar(255) NULL   (app route it opens)
+group_key   varchar(100) NULL   (an unread row with the same key is updated, not duplicated)
+is_read     tinyint(1) DEFAULT 0
+created_at  datetime NOT NULL DEFAULT current_timestamp()
+```
+
+`type`, `title`, `link`, `group_key` and the `created_at` default added
+2026-12-04 (`server/sql/2026-12-04_notifications.sql`). Written by
+`server/utils/notifications.js`.
+
 ### ai_conversations
 
 ```text
@@ -3110,7 +3297,6 @@ auth_sessions              (user_id FK -> users, token, expires_at)
 conversation_suggestions   (conversation_id FK -> ai_conversations, reason)
 shop_suggestions           (PK shop_id + conversation_suggestion FK -> conversation_suggestions)
 discounts                  (shop_id FK -> shops, discount_code, unit, value, count, limit, valid_from, valid_until, is_active)
-notifications              (user_id FK -> users, message, is_read)
 subscription_plans         (plan_name, description, price, duration_days, customer_limit, features JSON, is_active)
 subscriptions              (shop_id FK -> shops, plan_id FK -> subscription_plans, renewal_date)
 ```

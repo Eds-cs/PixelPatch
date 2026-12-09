@@ -519,11 +519,11 @@ export default function BusinessRepairDetail() {
         {repair.services?.length ? (
           <Text className="mt-3 text-sm text-primary">{repair.services.join(", ")}</Text>
         ) : !warrantyOf ? (
-          // The client chose "Something else / not sure" (app/request/[shopId].jsx).
+          // The client chose "Other" (app/request/[shopId].jsx).
           <View className="mt-3 flex-row items-start gap-2 rounded-lg bg-amber-50 p-3">
             <Ionicons name="help-circle-outline" size={18} color={COLORS.warning} />
             <Text className="flex-1 text-sm leading-5 text-amber-900">
-              The client didn&apos;t find a matching service and chose &quot;Something else / not sure&quot;. Assess the device, then add services or parts to the quotation.
+              The client didn&apos;t find a matching service and chose &quot;Other&quot;. Assess the device, then add services or parts to the quotation.
             </Text>
           </View>
         ) : null}

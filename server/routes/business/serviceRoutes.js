@@ -17,7 +17,7 @@ router.get("/services", authRequired, businessShopRequired, listShopServices);
 const SERVICE_TEXT = limitText({
   name: ["Service name", LIMITS.serviceName],
   description: ["Description", LIMITS.serviceDescription],
-  estimated_timeframe: ["Estimated turnaround", LIMITS.turnaround],
+  estimated_timeframe: ["Estimated repair time", LIMITS.turnaround],
   custom_category: ["Device", LIMITS.customCategory],
 });
 

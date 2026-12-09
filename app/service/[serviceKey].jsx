@@ -1,5 +1,5 @@
 // Compare verified shops offering the selected service.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LIMITS } from "../../lib/inputLimits";
 import { ActivityIndicator, Pressable, ScrollView, Text, View, RefreshControl } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -13,6 +13,7 @@ import { useMessageShop } from "../../lib/useMessageShop";
 import { useResponsive } from "../../lib/useResponsive";
 import { formatAddress } from "../../lib/format";
 import { COLORS } from "../../constants/theme";
+import { rememberService } from "../../lib/recentServices";
 
 import BackButton from "../../components/BackButton";
 export default function ServiceDetail() {
@@ -23,6 +24,12 @@ export default function ServiceDetail() {
   const [sort, setSort] = useState("rating");
   const { messageShop, busyShopId, error: messageError } = useMessageShop();
   const { data, error, loading, refreshing, refresh } = useFetch(`/public/services/${encodeURIComponent(serviceKey)}`);
+  // "Recently viewed" on the Services page (this device only).
+  const viewed = data?.service ? { service_key: serviceKey, name: data.service.name, category: data.service.category } : null;
+  useEffect(() => {
+    if (viewed) rememberService(viewed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewed?.service_key, viewed?.name]);
 
   if (loading) return <View className="flex-1 items-center justify-center bg-gray-50"><ActivityIndicator size="large" color={COLORS.primary} /></View>;
   if (error || !data?.service) {
@@ -111,7 +118,7 @@ export default function ServiceDetail() {
             <View className="my-4 rounded-xl bg-gray-50 p-3">
               <Text className="text-xs text-gray-500">Listed base price</Text>
               <Text className="mt-1 text-xl font-bold text-price">{servicePrice(shop.base_price)}</Text>
-              <View className="mt-3 flex-row items-start gap-2"><Ionicons name="time-outline" size={16} color={COLORS.textMuted} /><Text className="flex-1 text-xs leading-5 text-gray-500">Estimated turnaround: {shop.estimated_timeframe || "Ask the shop"}</Text></View>
+              <View className="mt-3 flex-row items-start gap-2"><Ionicons name="time-outline" size={16} color={COLORS.textMuted} /><Text className="flex-1 text-xs leading-5 text-gray-500">Estimated repair time: {shop.estimated_timeframe || "Ask the shop"}</Text></View>
             </View>
             {/* Clients can talk to a shop before sending a request (update brief B3). */}
             <View className="flex-row flex-wrap gap-2">

@@ -1,8 +1,7 @@
 // app/(auth)/login.jsx — ported from legacy-web/src/components/Login.jsx
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Link, useLocalSearchParams } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 
 import AuthShell, { AreaBadge } from "../../components/AuthShell";
 import Button from "../../components/Button";
@@ -31,7 +30,6 @@ export default function Login() {
   const [form, setForm] = useState({
     email: typeof emailParam === "string" ? emailParam.slice(0, LIMITS.email) : "",
     password: "",
-    rememberMe: true,
   });
   const [errors, setErrors] = useState({ email: "", password: "", google: "" });
   const [submitting, setSubmitting] = useState(false);
@@ -55,7 +53,8 @@ export default function Login() {
     if (!validate()) return;
     setSubmitting(true);
     try {
-      await login(form.email.trim(), form.password, form.rememberMe);
+      // Always kept on this device until signing out (no "remember me").
+      await login(form.email.trim(), form.password);
       // The root layout's auth gate handles the redirect once token state flips.
     } catch (error) {
       // The server's message says what went wrong (wrong password, too many
@@ -123,24 +122,7 @@ export default function Login() {
         returnKeyType="go"
       />
 
-      <View className="mb-6 flex-row flex-wrap items-center justify-between gap-3">
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: form.rememberMe }}
-          onPress={() => setField("rememberMe")(!form.rememberMe)}
-          hitSlop={6}
-          className="flex-row items-center"
-        >
-          <View
-            className={`mr-2 h-5 w-5 items-center justify-center rounded border ${
-              form.rememberMe ? "border-primary bg-primary" : "border-gray-400 bg-white"
-            }`}
-          >
-            {form.rememberMe ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}
-          </View>
-          <Text className="text-sm text-gray-700">Keep me signed in</Text>
-        </Pressable>
-
+      <View className="mb-6 flex-row flex-wrap items-center justify-end gap-3">
         <Link
           href={{
             pathname: "/forgot-password",
@@ -159,7 +141,6 @@ export default function Login() {
         <>
           <GoogleDivider />
           <GoogleSignInButton
-            remember={form.rememberMe}
             onError={(message) => setErrors({ email: "", password: "", google: message })}
           />
           {errors.google ? (

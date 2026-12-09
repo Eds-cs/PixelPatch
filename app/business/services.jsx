@@ -2,7 +2,7 @@
 // GET/POST /api/business/services, PUT/DELETE /api/business/services/:id
 import { useState } from "react";
 import { LIMITS } from "../../lib/inputLimits";
-import { Pressable, Switch, Text, View } from "react-native";
+import { Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import AsyncList from "../../components/AsyncList";
@@ -64,6 +64,8 @@ export default function BusinessServices() {
   const [category, setCategory] = useState("");
   const [method, setMethod] = useState("");
   const [sort, setSort] = useState("name");
+  // "" = any, or a review_status: set from the review banner.
+  const [review, setReview] = useState("");
 
   // null = closed, "new" = adding, otherwise the service being edited.
   const [editing, setEditing] = useState(null);
@@ -79,10 +81,10 @@ export default function BusinessServices() {
   const legacyCategory = editing && editing !== "new" && !OFFERED_CATEGORIES.includes(editing.category) ? editing.category : null;
   const allCategories = legacyCategory ? [...OFFERED_CATEGORIES, legacyCategory] : OFFERED_CATEGORIES;
   const categories = [...new Set(services.map((item) => item.category).filter(Boolean))].sort();
-  const prices = services.filter((item) => item.base_price !== null && item.base_price !== "" && Number.isFinite(Number(item.base_price))).map((item) => Number(item.base_price));
   const needle = query.trim().toLowerCase();
   const filtered = services.filter((item) =>
     (!category || item.category === category) && (!method || supports(item, method)) &&
+    (!review || item.review_status === review) &&
     (!needle || [item.name, item.description, item.category, item.custom_category, item.estimated_timeframe].join(" ").toLowerCase().includes(needle))
   ).sort((a, b) => {
     const nameOrder = String(a.name || "").localeCompare(String(b.name || "")) || Number(a.id) - Number(b.id);
@@ -130,7 +132,7 @@ export default function BusinessServices() {
     }
     const price = Number(form.base_price);
     if (!form.base_price.trim() || !Number.isFinite(price) || price <= 0) return "Enter a base price above 0.";
-    if (!form.estimated_timeframe.trim()) return "Enter an estimated turnaround (for example, 1-2 days).";
+    if (!form.estimated_timeframe.trim()) return "Enter how long the repair usually takes (for example, 1-2 days).";
     if (!form.accepts_pickup && !form.accepts_dropoff && !form.accepts_onsite) return "Choose at least one service method.";
     return null;
   };
@@ -202,48 +204,101 @@ export default function BusinessServices() {
                 <Pressable onPress={() => setNotice(null)} accessibilityRole="button" accessibilityLabel="Dismiss" className="h-8 w-8 items-center justify-center"><Ionicons name="close" size={18} color={COLORS.textMuted} /></Pressable>
               </View>
             ) : null}
-            {waiting || rejected ? (
-              <View className="mb-4 flex-row items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                <Ionicons name="hourglass-outline" size={20} color="#b45309" />
-                <Text className="flex-1 text-sm leading-5 text-amber-900">
-                  {[waiting ? `${waiting} waiting for admin review` : null, rejected ? `${rejected} rejected (open one to see why, then edit to resubmit)` : null].filter(Boolean).join(" · ")}. Clients only see services marked Live.
-                </Text>
-              </View>
-            ) : null}
-            <View className="mb-5 flex-row flex-wrap justify-between gap-y-3">
+            {/* Review status as tabs: a quiet count, a red dot when something
+                was rejected (each rejected card shows the admin's reason). */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-5 border-b border-gray-200" contentContainerStyle={{ gap: 4 }}>
               {[
-                { label: "Listed services", value: services.length, note: "In your shop catalog", icon: "pricetags-outline" },
-                { label: "Device categories", value: categories.length, note: "Across your listed services", icon: "grid-outline" },
-                { label: "Starting base price", value: prices.length ? money(Math.min(...prices)) : "—", note: "Lowest listed service price", icon: "cash-outline" },
-              ].map((stat) => (
-                <View key={stat.label} style={{ width: isMobile ? "100%" : "32%" }} className={`rounded-xl border border-gray-200 bg-white p-4 ${isMobile ? "flex-row items-center gap-4" : ""}`}>
-                  <Ionicons name={stat.icon} size={24} color={COLORS.primary} />
-                  <View className="flex-1">
-                    <Text className={`text-xs font-medium text-gray-500 ${isMobile ? "" : "mt-3"}`}>{stat.label}</Text>
-                    <Text className="mt-1 text-2xl font-bold text-gray-900">{stat.value}</Text>
-                    <Text className="mt-1 text-xs leading-5 text-gray-500">{stat.note}</Text>
-                  </View>
-                </View>
+                ["", "All", services.length],
+                ["APPROVED", "Live", services.filter((item) => item.review_status === "APPROVED").length],
+                ["PENDING", "In review", waiting],
+                ["REJECTED", "Rejected", rejected],
+              ].map(([key, label, count]) => {
+                const on = review === key;
+                const alert = key === "REJECTED" && count > 0;
+                return (
+                  <Pressable
+                    key={key || "ALL"}
+                    onPress={() => setReview(key)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`${label}, ${count}${alert ? ", needs fixing" : ""}`}
+                    className="min-h-11 flex-row items-center gap-1.5 px-3"
+                    style={{ borderBottomWidth: 2, borderBottomColor: on ? COLORS.primary : "transparent", marginBottom: -1 }}
+                  >
+                    {alert ? <View className="h-1.5 w-1.5 rounded-full bg-red-600" /> : null}
+                    <Text className={`text-sm ${on ? "font-semibold text-gray-900" : "font-medium text-gray-500"}`}>{label}</Text>
+                    <Text className={`text-sm ${alert ? "font-semibold text-red-700" : "text-gray-500"}`}>{count}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            {/* Search and filters sit right on top of the list, so every tap
+                visibly changes what's underneath. */}
+            <View className="mb-3 h-11 flex-row items-center rounded-lg border border-gray-300 bg-white px-3">
+              <Ionicons name="search-outline" size={18} color={COLORS.textMuted} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search services"
+                placeholderTextColor="#6B7280"
+                maxLength={LIMITS.search}
+                autoCapitalize="none"
+                accessibilityLabel="Search services"
+                className="ml-2 h-full flex-1 text-sm text-gray-900"
+                style={{ outlineStyle: "none" }}
+              />
+              {query ? (
+                <Pressable onPress={() => setQuery("")} accessibilityRole="button" accessibilityLabel="Clear search" className="h-11 w-9 items-center justify-center">
+                  <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+                </Pressable>
+              ) : null}
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3" contentContainerStyle={{ gap: 8, alignItems: "center" }}>
+              {[
+                ...["", ...categories].map((value) => ({ group: "category", key: value, label: value ? categoryLabel(value) : "All devices", on: category === value, set: () => setCategory(value) })),
+                { divider: true, key: "divider" },
+                ...[{ key: "", label: "Any method" }, ...METHODS].map((item) => ({ group: "method", key: item.key, label: item.label, on: method === item.key, set: () => setMethod(item.key) })),
+              ].map((chip) => chip.divider ? (
+                <View key="divider" className="mx-1 h-6 w-px bg-gray-300" />
+              ) : (
+                <Pressable
+                  key={`${chip.group}-${chip.key}`}
+                  onPress={chip.set}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: chip.on }}
+                  className={`min-h-11 justify-center rounded-full border px-3.5 ${chip.on ? "border-primary bg-teal-50" : "border-gray-200 bg-white active:bg-gray-100"}`}
+                >
+                  <Text className={`text-sm ${chip.on ? "font-semibold text-teal-800" : "font-medium text-gray-700"}`}>{chip.label}</Text>
+                </Pressable>
               ))}
-            </View>
-            <View className="mb-4 rounded-xl border border-gray-200 bg-white p-4">
-              <TextField label="Search services" maxLength={LIMITS.search} value={query} onChangeText={setQuery} placeholder="Service name, category, or description" autoCapitalize="none" />
-              <Text className="mb-2 text-xs font-semibold uppercase text-gray-500">Device category</Text>
-              <View className="flex-row flex-wrap gap-2">
-                {["", ...categories].map((value) => <Pressable key={value} onPress={() => setCategory(value)} accessibilityRole="button" accessibilityState={{ selected: category === value }} className={`min-h-11 justify-center rounded-lg px-3 py-2 ${category === value ? "bg-primary" : "bg-gray-50"}`}><Text className={`text-sm font-semibold ${category === value ? "text-white" : "text-gray-600"}`}>{value ? categoryLabel(value) : "All categories"}</Text></Pressable>)}
-              </View>
-              <Text className="mb-2 mt-4 text-xs font-semibold uppercase text-gray-500">Service method</Text>
-              <View className="flex-row flex-wrap gap-2">
-                {[{ key: "", label: "All methods" }, ...METHODS].map((item) => <Pressable key={item.key} onPress={() => setMethod(item.key)} accessibilityRole="button" accessibilityState={{ selected: method === item.key }} className={`min-h-11 justify-center rounded-lg px-3 py-2 ${method === item.key ? "bg-teal-50" : "bg-gray-50"}`}><Text className={`text-sm font-semibold ${method === item.key ? "text-teal-800" : "text-gray-600"}`}>{item.label}</Text></Pressable>)}
-              </View>
-              <View className="mt-3 flex-row flex-wrap items-center gap-2">
-                <Text className="text-xs text-gray-500">Sort by</Text>
-                {[["name", "Name A–Z"], ["lowest", "Price: low to high"], ["highest", "Price: high to low"]].map(([key, label]) => <Pressable key={key} onPress={() => setSort(key)} accessibilityRole="button" accessibilityLabel={`Sort by ${label}`} accessibilityState={{ selected: sort === key }} className={`min-h-11 justify-center rounded-lg px-3 py-2 ${sort === key ? "bg-teal-50" : ""}`}><Text className={`text-xs font-semibold ${sort === key ? "text-teal-800" : "text-gray-500"}`}>{label}</Text></Pressable>)}
-              </View>
-            </View>
+            </ScrollView>
             <View className="mb-3 flex-row flex-wrap items-center justify-between gap-2">
-              <Text className="text-sm text-gray-500">{filtered.length} of {services.length} services · tap a service to edit it</Text>
-              {query || category || method || sort !== "name" ? <Pressable onPress={() => { setQuery(""); setCategory(""); setMethod(""); setSort("name"); }} accessibilityRole="button" className="min-h-11 justify-center"><Text className="text-sm font-semibold text-primary">Reset filters</Text></Pressable> : null}
+              <View className="flex-row flex-wrap items-center gap-x-3">
+                <Text className="text-sm text-gray-600">
+                  {filtered.length === services.length ? `${services.length} service${services.length === 1 ? "" : "s"}` : `${filtered.length} of ${services.length} services`}
+                </Text>
+                {query || category || method || review ? (
+                  <Pressable onPress={() => { setQuery(""); setCategory(""); setMethod(""); setReview(""); }} accessibilityRole="button" className="min-h-11 justify-center">
+                    <Text className="text-sm font-semibold text-primary">Clear filters</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              {/* Sort: a small segmented control. */}
+              <View className="flex-row rounded-lg border border-gray-200 bg-white p-0.5">
+                {[["name", "Name", null], ["lowest", "Price", "arrow-up"], ["highest", "Price", "arrow-down"]].map(([key, label, icon]) => (
+                  <Pressable
+                    key={key}
+                    onPress={() => setSort(key)}
+                    accessibilityRole="button"
+                    accessibilityLabel={key === "name" ? "Sort by name" : key === "lowest" ? "Sort by price, low to high" : "Sort by price, high to low"}
+                    accessibilityState={{ selected: sort === key }}
+                    className={`min-h-10 flex-row items-center gap-1 rounded-md px-3 ${sort === key ? "bg-gray-100" : ""}`}
+                  >
+                    <Text className={`text-sm ${sort === key ? "font-semibold text-gray-900" : "text-gray-600"}`}>{label}</Text>
+                    {icon ? <Ionicons name={icon} size={13} color={sort === key ? COLORS.text : COLORS.textMuted} /> : null}
+                  </Pressable>
+                ))}
+              </View>
             </View>
             {isDesktop && filtered.length ? <View className="mb-2 flex-row gap-5 px-4">{[["Service", 4], ["Service options", 3], ["Base price", 2]].map(([label, flex]) => <Text key={label} style={{ flex }} className="text-xs font-semibold uppercase text-gray-500">{label}</Text>)}</View> : null}
           </View>
@@ -263,7 +318,7 @@ export default function BusinessServices() {
               </View>
               <View style={isDesktop ? { flex: 3, minWidth: 0 } : undefined} className={isDesktop ? "" : "mt-4"}>
                 <Methods service={item} />
-                <Text className="mt-3 text-xs leading-5 text-gray-500">Estimated turnaround: {item.estimated_timeframe || "Not specified"}</Text>
+                <Text className="mt-3 text-xs leading-5 text-gray-500">Estimated repair time: {item.estimated_timeframe || "Not specified"}</Text>
               </View>
               <View style={isDesktop ? { flex: 2, minWidth: 0 } : undefined} className={isDesktop ? "" : "mt-4 flex-row flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3"}>
                 <View><Text className="text-xs text-gray-500">Base price</Text><Text className="mt-1 text-lg font-bold text-primary">{money(item.base_price)}</Text></View>
@@ -299,7 +354,7 @@ export default function BusinessServices() {
         <Text className="mb-4 text-xs leading-5 text-gray-500">
           {isNew
             ? "New services are reviewed by an admin before clients can see them."
-            : "Changing the name, category or description sends this service back for admin review. Price, turnaround and service methods update right away."}
+            : "Changing the name, category or description sends this service back for admin review. Price, repair time and service methods update right away."}
         </Text>
         {!isNew && usedCount ? <Text className="mb-4 rounded-lg bg-teal-50 p-3 text-xs leading-5 text-primary-soft-foreground">This service is part of {usedCount} repair request{usedCount === 1 ? "" : "s"}, so it can&apos;t be deleted. You can still edit it.</Text> : null}
 
@@ -329,7 +384,7 @@ export default function BusinessServices() {
             <TextField label="Base price (₱)" maxLength={12} value={form.base_price} onChangeText={setField("base_price")} placeholder="1500" keyboardType="decimal-pad" inputMode="decimal" editable={!busy && !priceLocked} />
           </View>
           <View className={isMobile ? "" : "flex-1"}>
-            <TextField label="Estimated turnaround" value={form.estimated_timeframe} onChangeText={setField("estimated_timeframe")} placeholder="1-2 days" maxLength={LIMITS.turnaround} editable={!busy} />
+            <TextField label="Estimated repair time" value={form.estimated_timeframe} onChangeText={setField("estimated_timeframe")} placeholder="1-2 days" maxLength={LIMITS.turnaround} editable={!busy} />
           </View>
         </View>
         {priceLocked ? <Text className="-mt-2 mb-4 text-xs leading-5 text-amber-700">The price is locked while a quotation that includes this service is waiting for payment.</Text> : null}

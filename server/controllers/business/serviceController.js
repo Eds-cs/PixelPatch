@@ -29,7 +29,7 @@ function validateService(body, currentCategory = null) {
   if (description.length > LIMITS.serviceDescription) return { error: `Keep the description under ${LIMITS.serviceDescription} characters.` };
   if (cat.error) return { error: cat.error };
   if (!Number.isFinite(price) || price <= 0 || price > 99999999.99) return { error: "Enter a base price above 0." };
-  if (!timeframe || timeframe.length > LIMITS.turnaround) return { error: `Enter an estimated turnaround (for example, 1-2 days; up to ${LIMITS.turnaround} characters).` };
+  if (!timeframe || timeframe.length > LIMITS.turnaround) return { error: `Enter how long the repair usually takes (for example, 1-2 days; up to ${LIMITS.turnaround} characters).` };
   if (!methods.accepts_pickup && !methods.accepts_dropoff && !methods.accepts_onsite) {
     return { error: "Choose at least one service method." };
   }

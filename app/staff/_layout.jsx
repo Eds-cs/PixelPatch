@@ -6,6 +6,7 @@ import { Drawer, DrawerContentScrollView, DrawerItem, DrawerItemList } from "exp
 import { useRouter } from "expo-router";
 import { Platform, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import NotificationBell from "../../components/NotificationBell";
 
 import { COLORS } from "../../constants/theme";
 import { useResponsive } from "../../lib/useResponsive";
@@ -31,8 +32,8 @@ function DrawerContent(props) {
       <DrawerItemList {...props} />
       <View className="mx-3 my-2 h-px bg-gray-200" />
       <DrawerItem
-        label="Browse PixelPatch"
-        icon={({ size }) => <Ionicons name="home-outline" size={size} color={COLORS.primary} />}
+        label="Switch to customer view"
+        icon={({ size }) => <Ionicons name="swap-horizontal-outline" size={size} color={COLORS.primary} />}
         labelStyle={{ color: COLORS.primary, fontWeight: "600" }}
         onPress={() => router.push("/")}
       />
@@ -61,6 +62,8 @@ export default function StaffLayout() {
         headerStyle: { backgroundColor: COLORS.surface },
         headerTintColor: COLORS.text,
         headerTitleStyle: { fontWeight: "700" },
+        // Native only (the web header has its own bell).
+        headerRight: () => <View className="mr-2"><NotificationBell /></View>,
       }}
     >
       {SCREENS.map(({ name, title, icon }) => (

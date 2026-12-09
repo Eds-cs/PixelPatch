@@ -12,6 +12,7 @@
 // Deciding records the outcome only. It doesn't move money: refunds through
 // the payment provider aren't built, so a refund is arranged separately.
 import db from "../../config/db.js";
+import { notifyDispute } from "../../utils/notifications.js";
 import { withTransaction } from "../../utils/transaction.js";
 import { DISPUTE_NEEDS_ADMIN_SQL } from "./serviceReviewController.js";
 
@@ -159,6 +160,7 @@ export const decideDispute = async (req, res) => {
       return { status: 200 };
     });
     if (result.status !== 200) return res.status(result.status).json({ message: result.message });
+    notifyDispute(id, "DISPUTE_DECIDED");
     res.json({ success: true, outcome });
   } catch (err) {
     console.error("decideDispute:", { code: err.code, message: err.message });

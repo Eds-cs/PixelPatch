@@ -3,6 +3,7 @@
 // Lists are paged and filtered server-side so the review queue stays usable
 // with many shops and services.
 import db from "../../config/db.js";
+import { notifyServiceReview } from "../../utils/notifications.js";
 
 const STATUSES = ["PENDING", "APPROVED", "REJECTED"];
 const MAX_PAGE = 100;
@@ -185,6 +186,7 @@ export const approveService = async (req, res) => {
       [req.user.id, req.params.id]
     );
     if (result.affectedRows === 0) return res.status(404).json({ message: "Service not found" });
+    notifyServiceReview([req.params.id], true);
     res.json({ success: true });
   } catch (err) {
     console.error("approveService:", { code: err.code });
@@ -205,6 +207,7 @@ export const rejectService = async (req, res) => {
       [note, req.user.id, req.params.id]
     );
     if (result.affectedRows === 0) return res.status(404).json({ message: "Service not found" });
+    notifyServiceReview([req.params.id], false);
     res.json({ success: true });
   } catch (err) {
     console.error("rejectService:", { code: err.code });
@@ -246,6 +249,7 @@ export const bulkReviewServices = async (req, res) => {
         [note, req.user.id, ...ids]
       );
     }
+    if (result.affectedRows) notifyServiceReview(ids, action === "approve");
     res.json({ success: true, updated: result.affectedRows });
   } catch (err) {
     console.error("bulkReviewServices:", { code: err.code });

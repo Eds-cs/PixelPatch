@@ -1,6 +1,7 @@
 // server/controllers/clientReviewController.js
 import db from "../config/db.js";
 import { refreshShopRating } from "../utils/shopRating.js";
+import { notifyRepair } from "../utils/notifications.js";
 
 /* ======================================================
    CREATE REVIEW
@@ -67,6 +68,7 @@ export const createReview = async (req, res) => {
     console.error("❌ refreshShopRating:", { code: err.code, shopId: request.shop_id });
   }
 
+  notifyRepair(request_id, "NEW_REVIEW", { rating: Math.round(Number(rating)) || null });
   return res.json({ message: "Review submitted" });
 };
 

@@ -12,6 +12,7 @@
 //              after 2 days without an answer)
 //   CLOSED     an admin declined the claim
 import db from "../config/db.js";
+import { isOpenOnJsDay, openDayIndexes } from "./openDays.js";
 import { warrantyInfo } from "./warranty.js";
 import { addSystemMessage } from "./staff.js";
 import { findOrCreateChat } from "../controllers/chatController.js";
@@ -25,20 +26,17 @@ export const ESCALATE_WITHIN_DAYS = 7;
 /** Claims per repair, so a declined claim can't be filed over and over. */
 export const MAX_CLAIMS_PER_REPAIR = 3;
 
-const WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 /**
  * When the shop's 2 days to answer end, counting only the days it's open
- * (shops.days_from .. days_to, "Mon".."Sat" or "Monday".."Saturday", may wrap
- * round the week). A claim made on Saturday at a Mon-Sat shop is due Tuesday.
- * Unreadable days: 2 calendar days.
+ * (utils/openDays.js: shops.open_days, or older days_from .. days_to). A claim
+ * made on Saturday at a Mon-Sat shop is due Tuesday. Unreadable days: 2
+ * calendar days. `shop`: { open_days, days_from, days_to }.
  */
-export function replyDueFor(createdAt, daysFrom, daysTo) {
-  const from = WEEK.indexOf(String(daysFrom ?? "").trim().slice(0, 3).toLowerCase());
-  const to = WEEK.indexOf(String(daysTo ?? "").trim().slice(0, 3).toLowerCase());
+export function replyDueFor(createdAt, shop) {
   const due = new Date(createdAt);
-  const open = (day) => (from <= to ? day >= from && day <= to : day >= from || day <= to);
-  if (from < 0 || to < 0) {
+  const open = (day) => isOpenOnJsDay(shop, day);
+  if (!openDayIndexes(shop).length) {
     due.setDate(due.getDate() + SHOP_REPLY_DAYS);
     return due;
   }

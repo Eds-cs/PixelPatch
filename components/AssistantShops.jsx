@@ -17,8 +17,8 @@ import { COLORS } from "../constants/theme";
 const peso = (value) => `₱${Number(value || 0).toLocaleString("en-PH", { maximumFractionDigits: 2 })}`;
 
 // Assistant device type -> devices.device_type, for pre-selecting the device
-// on the request form (tablets have no device type of their own).
-export const REQUEST_DEVICE_TYPE = { SMARTPHONE: "PHONE", LAPTOP: "LAPTOP", DESKTOP: "DESKTOP" };
+// on the request form.
+export const REQUEST_DEVICE_TYPE = { SMARTPHONE: "PHONE", TABLET: "TABLET", LAPTOP: "LAPTOP", DESKTOP: "DESKTOP" };
 
 /** Opens shop chats and repair requests from a recommendation. */
 export function useShopHandoff() {

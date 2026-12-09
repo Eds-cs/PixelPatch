@@ -15,7 +15,8 @@ import { formatAddress } from "../../lib/format";
 import { mapsDirectionsUrl, mapsSearchUrl, openInMaps } from "../../lib/maps";
 import { useFetch } from "../../lib/useFetch";
 import { useAuth } from "../../lib/auth";
-import { shopTermsLabel } from "../../lib/paymentTerms";
+import { ONLINE_PAYMENT_SUMMARY, shopTermsLabel } from "../../lib/paymentTerms";
+import { isOpenOnJsDay, openDaysLabel } from "../../lib/openDays";
 import { shopWarrantyLabel } from "../../lib/warranty";
 import { categoryLabel } from "../../lib/serviceCategories";
 import api from "../../lib/api";
@@ -25,7 +26,6 @@ import BackButton from "../../components/BackButton";
 const PESO = "₱";
 // Two columns from this width; below it, one column.
 const TWO_COLUMNS_AT = 900;
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const money = (value) =>
   Number.isFinite(Number(value)) ? `${PESO}${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })}` : `${PESO}${value}`;
 const hhmm = (value) => String(value ?? "").slice(0, 5);
@@ -35,11 +35,8 @@ const hhmm = (value) => String(value ?? "").slice(0, 5);
 function openStatus(shop, now = new Date()) {
   const opens = hhmm(shop?.open_time);
   const closes = hhmm(shop?.closing_time);
-  const from = DAYS.indexOf(shop?.days_from);
-  const to = DAYS.indexOf(shop?.days_to);
-  if (!opens || !closes || from < 0 || to < 0) return null;
-  const today = now.getDay();
-  const openToday = from <= to ? today >= from && today <= to : today >= from || today <= to;
+  if (!opens || !closes || !openDaysLabel(shop)) return null;
+  const openToday = isOpenOnJsDay(shop, now.getDay());
   const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   if (openToday && time >= opens && time < closes) return { open: true, text: `Open now · closes ${closes}` };
   return { open: false, text: openToday && time < opens ? `Closed · opens ${opens}` : "Closed now" };
@@ -274,7 +271,7 @@ export default function ShopDetail() {
     <Card title="Hours & contact">
       <InfoRow icon="time-outline">
         <Text className="text-sm text-gray-800">
-          {s.days_from ? `${s.days_from}–${s.days_to}` : "Days not listed"}
+          {openDaysLabel(s) ?? "Days not listed"}
         </Text>
         <Text className="text-sm text-gray-500">
           {s.open_time && s.closing_time ? `${hhmm(s.open_time)} – ${hhmm(s.closing_time)}` : "Hours not listed"}
@@ -283,6 +280,7 @@ export default function ShopDetail() {
       <InfoRow icon="wallet-outline">
         <Text className="text-sm text-gray-800">{shopTermsLabel(s)}</Text>
         <Text className="text-xs text-gray-500">The exact terms are on each quotation.</Text>
+        <Text className="mt-1 text-xs leading-5 text-gray-500">{ONLINE_PAYMENT_SUMMARY}</Text>
       </InfoRow>
       <InfoRow icon="shield-checkmark-outline">
         <Text className="text-sm text-gray-800">

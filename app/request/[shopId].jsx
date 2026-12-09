@@ -2,7 +2,7 @@
 // POST /api/service-requests  (multipart)
 //   shop_id, delivery_method, device_id, issue_description,
 //   pickup_address_id, preferred_date, notes, services[], attachments[],
-//   other_service ("1" = "Something else / not sure": no listed service fits)
+//   other_service ("1" = "Other": no listed service fits)
 // Devices are added in place (components/DeviceFormModal.jsx) and selected.
 import { useMemo, useState } from "react";
 import { LIMITS } from "../../lib/inputLimits";
@@ -82,7 +82,7 @@ function SelectRow({ selected, title, subtitle, onPress, icon }) {
 }
 
 // From the AI assistant (components/AssistantShops.jsx): ?issue= the chat's
-// summary, ?serviceId= the matching service, ?deviceType= PHONE|LAPTOP|DESKTOP.
+// summary, ?serviceId= the matching service, ?deviceType= PHONE|TABLET|LAPTOP|DESKTOP.
 const ISSUE_PARAM_MAX = 1000;
 const param = (value) => (typeof value === "string" ? value : "");
 
@@ -164,7 +164,7 @@ export default function NewRequest() {
   const validate = () => {
     if (!deviceId) return "Choose the device that needs repair.";
     if (!delivery) return "Choose a delivery method.";
-    if (serviceIds.length === 0 && !otherService) return "Choose a service, or \"Something else\" if none fits.";
+    if (serviceIds.length === 0 && !otherService) return "Choose a service, or \"Other\" if none fits.";
     if (needsAddress && !addressId) return "Pickup and on-site service need an address.";
     if (!issue.trim()) return "Describe the issue.";
     if (!DATE_RE.test(preferredDate.trim())) return "Choose a preferred date.";
@@ -340,10 +340,10 @@ export default function NewRequest() {
             />
             <View className="ml-3 flex-1">
               <Text className={`text-sm font-semibold ${otherService ? "text-teal-800" : "text-gray-900"}`}>
-                Something else / not sure
+                Other
               </Text>
               <Text className="mt-0.5 text-xs text-gray-500">
-                Describe the problem below. The shop checks the device and quotes the price.
+                {"Not listed, or not sure what's wrong? Describe the problem below. The shop checks the device and quotes the price."}
               </Text>
             </View>
           </Pressable>

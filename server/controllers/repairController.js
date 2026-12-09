@@ -7,6 +7,7 @@ import { checkQuotationLines, isWarrantyRepair, ZERO_TOTAL_MESSAGE } from "../ut
 import { loadPaymentState, confirmCashBalanceFor, requestPaymentFor, cancelUnpaidRepair } from "../utils/paymentPlan.js";
 import { validateWarranty } from "../utils/warranty.js";
 import { claimsForRequest } from "../utils/warrantyClaims.js";
+import { notifyRepair } from "../utils/notifications.js";
 import { postRepairConfirmation, postRepairUpdate } from "../utils/repairCards.js";
 
 // service_requests.client_approved: NULL = undecided, 1 = approved, 0 = cancelled.
@@ -446,6 +447,7 @@ export const rejectRepair = async (req, res) => {
 
     console.log("✅ Repair rejected");
 
+    notifyRepair(Number(id), "REQUEST_REJECTED");
     return res.json({ success: true, message: "Repair request rejected." });
 
   } catch (error) {

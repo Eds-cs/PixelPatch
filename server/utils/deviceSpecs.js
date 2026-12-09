@@ -20,6 +20,13 @@ export const DEVICE_TYPES = {
     required: ["brand", "model"],
     specs: ["storage", "ram", "os", "color"],
   },
+  // Added 2026-12-09 (server/sql/2026-12-09_device_type_tablet.sql): shops
+  // list Tablet services, so clients can add a tablet.
+  TABLET: {
+    label: "Tablet",
+    required: ["brand", "model"],
+    specs: ["storage", "ram", "os", "screen_size", "color"],
+  },
   LAPTOP: {
     label: "Laptop",
     required: ["brand", "model"],
@@ -54,7 +61,7 @@ const COLUMN_LABELS = { brand: "Brand", model: "Model", serial_number: "Serial n
 export function validateDevice(body) {
   const deviceType = String(body?.device_type ?? "").toUpperCase();
   const type = DEVICE_TYPES[deviceType];
-  if (!type) return { error: "Choose the device type: phone, laptop or desktop (CPU)." };
+  if (!type) return { error: "Choose the device type: phone, tablet, laptop or desktop (CPU)." };
 
   let rawSpecs = body?.specs ?? {};
   if (typeof rawSpecs === "string") {

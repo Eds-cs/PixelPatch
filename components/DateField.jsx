@@ -109,15 +109,36 @@ export default function DateField({
   const pickerMinDate = minDate ? parseValue(minDate, mode) : undefined;
   const pickerMaxDate = maxDate ? parseValue(maxDate, mode) : undefined;
 
+  // The chosen day, or null until the user taps one. A date field with no
+  // value never starts with a day chosen: Confirm used to save the starting
+  // date (e.g. Jan 1, 2000 for birthdays) when nothing was picked. Times
+  // always have a value on the wheels.
+  const initialDraft = () => (value || isTime ? parseValue(value || defaultDate, mode) : null);
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(() => parseValue(value || defaultDate, mode));
+  const [draft, setDraft] = useState(initialDraft);
 
   const openPicker = () => {
-    setDraft(parseValue(value || defaultDate, mode));
+    setDraft(initialDraft());
     setOpen(true);
   };
 
+  // Until a day is chosen, the calendar opens at defaultDate (or today)
+  // without showing it as selected.
+  const pickerDate = draft ?? parseValue(defaultDate, mode);
+  const pickerStyles = draft
+    ? styles
+    : {
+        ...styles,
+        selected: undefined,
+        selected_label: undefined,
+        selected_month: undefined,
+        selected_month_label: undefined,
+        selected_year: undefined,
+        selected_year_label: undefined,
+      };
+
   const confirm = () => {
+    if (!draft) return;
     if (!isTime && pickerMinDate) {
       const selectedDay = new Date(draft.getFullYear(), draft.getMonth(), draft.getDate());
       const minimumDay = new Date(
@@ -164,11 +185,11 @@ export default function DateField({
         visible={open}
         onClose={() => setOpen(false)}
         title={label || (isTime ? "Select a time" : "Select a date")}
-        footer={<Button title="Confirm" onPress={confirm} />}
+        footer={<Button title="Confirm" onPress={confirm} disabled={!draft} />}
       >
         <DateTimePicker
           mode="single"
-          date={draft}
+          date={pickerDate}
           onChange={({ date }) => date && setDraft(parseValue(date, mode))}
           timePicker={isTime}
           minDate={pickerMinDate}
@@ -181,7 +202,7 @@ export default function DateField({
           hideHeader={isTime}
           use12Hours={isTime}
           components={pickerComponents}
-          styles={styles}
+          styles={pickerStyles}
         />
       </Modal>
     </View>

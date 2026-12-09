@@ -7,6 +7,7 @@
 // accepted) or closes the claim (CLOSED). The explanation is saved as
 // admin_note and noted in the repair's chat.
 import db from "../../config/db.js";
+import { notifyRepair } from "../../utils/notifications.js";
 import { withTransaction } from "../../utils/transaction.js";
 import { createWarrantyRepair, noteInRepairChat } from "../../utils/warrantyClaims.js";
 import { postRepairConfirmation } from "../../utils/repairCards.js";
@@ -153,6 +154,7 @@ export const decideWarrantyClaim = async (req, res) => {
       const [[shop]] = await db.promise().query("SELECT user_id FROM shops WHERE id = ?", [result.claim.shop_id]);
       await postRepairConfirmation(result.linkedId, shop?.user_id ?? req.user.id);
     }
+    notifyRepair(result.claim.request_id, "WARRANTY_DECIDED");
     res.json({ success: true, outcome, linked_request_id: result.linkedId ?? null });
   } catch (err) {
     console.error("decideWarrantyClaim:", { code: err.code, message: err.message });

@@ -113,7 +113,7 @@ const STEPS = [
 const ASSISTANT_PROMPTS = [
   "My phone won't charge anymore",
   "My laptop is overheating and slow",
-  "My controller stick moves on its own",
+  "My tablet screen is cracked",
 ];
 
 // An illustration of how a conversation goes (not a real chat).
@@ -351,7 +351,8 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [showAllShops, setShowAllShops] = useState(false);
-  const shops = useFetch("/public/shops", (d) => d.shops ?? []);
+  // Only shops that can take a request right now (services and a delivery method).
+  const shops = useFetch("/public/shops?bookable=1", (d) => d.shops ?? []);
   const services = useFetch("/public/services", (d) => d.services ?? []);
   // Dashboard data: only signed-in clients (and shop owners as customers).
   const repairs = useFetch(isClient ? "/client/repairs" : null, (d) => d.repairs ?? []);
@@ -374,11 +375,13 @@ export default function Home() {
   const filteredShops = shopList.filter((shop) =>
     !terms.length || matchesTerms([shop.name, shop.barangay, formatAddress(shop)].join(" "), terms)
   );
-  // Where "See all results" scrolls to (the step 2 container).
   const scrollRef = useRef(null);
-  const layoutY = useRef({ content: 0, results: 0 });
-  const showAllResults = () =>
-    scrollRef.current?.scrollTo({ y: Math.max(0, layoutY.current.content + layoutY.current.results - 16), animated: true });
+  // Enter and "See all results" open the Services page with the search
+  // applied (it used to scroll down this page, which felt like nothing).
+  const showAllResults = () => {
+    const q = query.trim();
+    router.push(q ? { pathname: "/services", params: { q } } : "/services");
+  };
   const searching = Boolean(needle || category);
   const columns = isDesktop ? 3 : 2;
   const shopLimit = isDesktop ? 3 : 4;
@@ -557,10 +560,10 @@ export default function Home() {
                     <Pressable onPress={showAllResults} accessibilityRole="button" className="mt-2 min-h-12 flex-row items-center justify-center gap-1 border-t border-gray-100 px-4 py-3 active:bg-gray-50">
                       <Text className="text-sm font-semibold text-primary">
                         {filteredServices.length + filteredShops.length === 1
-                          ? "See it below"
+                          ? "See the result"
                           : `See all ${filteredServices.length + filteredShops.length} results`}
                       </Text>
-                      <Ionicons name="arrow-down-outline" size={16} color={COLORS.primary} />
+                      <Ionicons name="arrow-forward-outline" size={16} color={COLORS.primary} />
                     </Pressable>
                   </View>
                 ) : (
@@ -613,7 +616,7 @@ export default function Home() {
         </View>
       </View>
 
-      <View style={[container, { paddingTop: 40 }]} onLayout={(e) => { layoutY.current.content = e.nativeEvent.layout.y; }}>
+      <View style={[container, { paddingTop: 40 }]}>
         {/* Browse by device */}
         {categories.length ? (
           <View className="mb-10">
@@ -636,7 +639,7 @@ export default function Home() {
 
         {/* Step 2: repairs and shops together in one container, with one
             main heading and the two lists as smaller sub-sections. */}
-        <View onLayout={(e) => { layoutY.current.results = e.nativeEvent.layout.y; }} className={`mb-12 rounded-3xl border border-gray-200 bg-white ${isMobile ? "p-4" : "p-8"}`}>
+        <View className={`mb-12 rounded-3xl border border-gray-200 bg-white ${isMobile ? "p-4" : "p-8"}`}>
           <View className="mb-6 flex-row items-start gap-3">
             <View className="mt-0.5 h-9 w-9 items-center justify-center rounded-full bg-primary">
               <Text className="text-base font-bold text-white">2</Text>
