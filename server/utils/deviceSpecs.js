@@ -7,10 +7,16 @@
 // is optional: clients found the long form overwhelming, and most specs can
 // be looked up from the model.
 //
+// Since 2026-12-10 (QA): no colour; brand, model and specifications may only
+// hold device text (letters, numbers, - + ( ) / .), a listed brand is saved
+// with its listed spelling, and the operating system has to match the brand
+// (an Apple phone is iOS). Rules: utils/deviceCatalog.js.
+//
 // brand, model, serial_number and model_number have their own devices
 // columns; every other specification is stored in devices.specs (JSON).
 
 import { LIMITS, tooLongMessage } from "./inputLimits.js";
+import { DEVICE_TEXT_RE, ID_TEXT_RE, canonicalBrand, osOptions } from "./deviceCatalog.js";
 
 const COLUMNS = ["brand", "model", "serial_number", "model_number"];
 
@@ -18,14 +24,14 @@ export const DEVICE_TYPES = {
   PHONE: {
     label: "Phone",
     required: ["brand", "model"],
-    specs: ["storage", "ram", "os", "color"],
+    specs: ["storage", "ram", "os"],
   },
   // Added 2026-12-09 (server/sql/2026-12-09_device_type_tablet.sql): shops
   // list Tablet services, so clients can add a tablet.
   TABLET: {
     label: "Tablet",
     required: ["brand", "model"],
-    specs: ["storage", "ram", "os", "screen_size", "color"],
+    specs: ["storage", "ram", "os", "screen_size"],
   },
   LAPTOP: {
     label: "Laptop",
@@ -45,6 +51,11 @@ const LABELS = {
   storage: "Storage",
   ram: "RAM",
   processor: "Processor",
+  os: "Operating system",
+  gpu: "Graphics card",
+  screen_size: "Screen size",
+  motherboard: "Motherboard",
+  psu: "Power supply",
 };
 
 // Every device detail (columns and specifications) shares one limit,
@@ -79,6 +90,18 @@ export function validateDevice(body) {
   const columns = Object.fromEntries(COLUMNS.map((key) => [key, text(body?.[key])]));
   const longColumn = COLUMNS.find((key) => columns[key].length > MAX_COLUMN);
   if (longColumn) return { error: tooLongMessage(COLUMN_LABELS[longColumn], MAX_COLUMN) };
+  for (const key of ["brand", "model"]) {
+    if (columns[key] && !DEVICE_TEXT_RE.test(columns[key])) {
+      return { error: `${COLUMN_LABELS[key]}: use letters, numbers and - + ( ) / . only.` };
+    }
+  }
+  for (const key of ["serial_number", "model_number"]) {
+    if (columns[key] && !ID_TEXT_RE.test(columns[key])) {
+      return { error: `${COLUMN_LABELS[key]}: use letters, numbers, dashes and slashes only.` };
+    }
+  }
+  // A listed brand keeps its listed spelling ("samsung" -> "Samsung").
+  columns.brand = canonicalBrand(deviceType, columns.brand) ?? columns.brand;
 
   // Only the specifications this type asks for are kept.
   const specs = {};
@@ -86,7 +109,15 @@ export function validateDevice(body) {
     if (rawSpecs[key] !== null && typeof rawSpecs[key] === "object") return { error: "Invalid device specifications." };
     const value = text(rawSpecs[key]);
     if (value.length > MAX_SPEC) return { error: tooLongMessage(LABELS[key] ?? "A specification", MAX_SPEC) };
+    if (value && !DEVICE_TEXT_RE.test(value)) {
+      return { error: `${LABELS[key] ?? "A specification"}: use letters, numbers and - + ( ) / . only.` };
+    }
     if (value) specs[key] = value;
+  }
+
+  // The operating system has to match the brand (an Apple phone runs iOS).
+  if (specs.os && !osOptions(deviceType, columns.brand).includes(specs.os)) {
+    return { error: `Choose an operating system that ${columns.brand || "this device"} uses: ${osOptions(deviceType, columns.brand).join(", ")}.` };
   }
 
   for (const key of type.required) {

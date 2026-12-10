@@ -431,11 +431,13 @@ function AssistantScreen() {
       const code = e.response?.data?.code;
       // Limits: nothing was sent, so the message goes back into the box.
       // AI_PAUSED: PixelPatch's daily total for everyone is used up.
-      if (code === "AI_DAILY_LIMIT" || code === "AI_PAUSED") {
+      // AI_OFFLINE: the assistant can't answer anyone right now (e.g. the
+      // OpenAI account is out of credits); shops matching the chat instead.
+      if (code === "AI_DAILY_LIMIT" || code === "AI_PAUSED" || code === "AI_OFFLINE") {
         dropPending();
         setDraft((current) => current || body);
         const data = e.response.data;
-        setShopSheet({ kind: code === "AI_PAUSED" ? "paused" : "limit", limit: data.limit, shops: Array.isArray(data.shops) ? data.shops : [], handoff: data.handoff ?? null });
+        setShopSheet({ kind: code === "AI_PAUSED" ? "paused" : code === "AI_OFFLINE" ? "offline" : "limit", limit: data.limit, shops: Array.isArray(data.shops) ? data.shops : [], handoff: data.handoff ?? null });
         return;
       }
       // Too many too fast, the last message still being answered (e.g. sent
@@ -744,15 +746,22 @@ function AssistantScreen() {
       <Modal
         visible={Boolean(shopSheet)}
         onClose={closeShopSheet}
-        title={shopSheet?.kind === "limit" ? "Today's free messages are used up" : shopSheet?.kind === "paused" ? "The assistant is taking a break" : "Talk to a shop"}
-        footer={shopSheet?.kind === "limit" || shopSheet?.kind === "paused" ? (
+        title={shopSheet?.kind === "limit" ? "Today's free messages are used up" : shopSheet?.kind === "paused" ? "The assistant is taking a break" : shopSheet?.kind === "offline" ? "The assistant isn't available right now" : "Talk to a shop"}
+        footer={["limit", "paused", "offline"].includes(shopSheet?.kind) ? (
           <View className="flex-row flex-wrap gap-2">
             <View className="flex-1" style={{ minWidth: 140 }}><Button title="Go to Home" onPress={() => { closeShopSheet(); router.replace("/"); }} /></View>
             <View className="flex-1" style={{ minWidth: 140 }}><Button title="Browse services" variant="outline" onPress={() => { closeShopSheet(); router.push("/services"); }} /></View>
           </View>
         ) : null}
       >
-        {shopSheet?.kind === "limit" || shopSheet?.kind === "paused" ? (
+        {shopSheet?.kind === "offline" ? (
+          <View className="mb-4 flex-row items-start gap-3 rounded-xl bg-amber-50 p-3">
+            <Ionicons name="cloud-offline-outline" size={20} color="#b45309" />
+            <Text className="flex-1 text-sm leading-5 text-amber-900">
+              The assistant can&apos;t answer right now. Your message is still in the box, so you can send it later.{"\n\n"}Meanwhile, a real technician can help:{shopSheet.shops?.length ? " these shops match your chat." : ""}
+            </Text>
+          </View>
+        ) : shopSheet?.kind === "limit" || shopSheet?.kind === "paused" ? (
           <View className="mb-4 flex-row items-start gap-3 rounded-xl bg-amber-50 p-3">
             <Ionicons name="time-outline" size={20} color="#b45309" />
             <Text className="flex-1 text-sm leading-5 text-amber-900">

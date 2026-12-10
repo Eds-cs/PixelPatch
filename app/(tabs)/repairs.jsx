@@ -1,4 +1,6 @@
 // Customer repair tracking. Filters are presentation groups, not workflow states.
+// Since 2026-12-10 (QA) several groups can be on at once (e.g. "Awaiting shop"
+// and "In review"); "All repairs" turns them all off.
 import { useState } from "react";
 import { LIMITS } from "../../lib/inputLimits";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -71,7 +73,12 @@ function PaymentState({ repair }) {
 export default function Repairs() {
   const router = useRouter();
   const { isMobile, isDesktop } = useResponsive();
-  const [filter, setFilter] = useState("all");
+  // The groups switched on; none = all repairs.
+  const [filters, setFilters] = useState([]);
+  const toggleFilter = (key) => {
+    if (key === "all") return setFilters([]);
+    setFilters((on) => (on.includes(key) ? on.filter((k) => k !== key) : [...on, key]));
+  };
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("newest");
   const { data, error, loading, refreshing, refresh } = useFetch("/client/repairs", (d) => d.repairs ?? []);
@@ -80,7 +87,7 @@ export default function Repairs() {
   const active = repairs.filter((repair) => !["completed", "rejected", "cancelled"].includes(stage(repair))).length;
   const needle = query.trim().toLowerCase();
   const filtered = repairs.filter((repair) =>
-    (filter === "all" || stage(repair) === filter) &&
+    (!filters.length || filters.includes(stage(repair))) &&
     (!needle || [repair.id, `#${repair.id}`, repair.device_name, repair.device_brand, repair.device_model, repair.shop_name].join(" ").toLowerCase().includes(needle))
   ).sort((a, b) => {
     if (sort === "active") {
@@ -145,16 +152,17 @@ export default function Repairs() {
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3" contentContainerStyle={{ gap: 8 }}>
             {FILTERS.map((item) => {
-              const on = filter === item.key;
+              const on = item.key === "all" ? !filters.length : filters.includes(item.key);
               return (
                 <Pressable
                   key={item.key}
-                  onPress={() => setFilter(item.key)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
+                  onPress={() => toggleFilter(item.key)}
+                  accessibilityRole={item.key === "all" ? "button" : "checkbox"}
+                  accessibilityState={item.key === "all" ? { selected: on } : { checked: on }}
                   accessibilityLabel={`${item.label}, ${counts[item.key]}`}
                   className={`min-h-11 flex-row items-center gap-1.5 rounded-full border px-3.5 ${on ? "border-primary bg-teal-50" : "border-gray-200 bg-white active:bg-gray-100"}`}
                 >
+                  {on && item.key !== "all" ? <Ionicons name="checkmark" size={15} color={COLORS.primaryDark} /> : null}
                   <Text className={`text-sm ${on ? "font-semibold text-teal-800" : "font-medium text-gray-700"}`}>{item.label}</Text>
                   <Text className={`text-sm ${on ? "text-teal-800" : "text-gray-500"}`}>{counts[item.key]}</Text>
                 </Pressable>
@@ -166,8 +174,8 @@ export default function Repairs() {
               <Text className="text-sm text-gray-600">
                 {filtered.length === repairs.length ? `${repairs.length} request${repairs.length === 1 ? "" : "s"}` : `${filtered.length} of ${repairs.length} requests`}
               </Text>
-              {query || filter !== "all" ? (
-                <Pressable onPress={() => { setQuery(""); setFilter("all"); }} accessibilityRole="button" className="min-h-11 justify-center">
+              {query || filters.length ? (
+                <Pressable onPress={() => { setQuery(""); setFilters([]); }} accessibilityRole="button" className="min-h-11 justify-center">
                   <Text className="text-sm font-semibold text-primary">Clear filters</Text>
                 </Pressable>
               ) : null}

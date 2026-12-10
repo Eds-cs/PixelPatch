@@ -135,13 +135,20 @@ Includes areas such as:
 * Profile
 
 The home page (`app/(tabs)/index.jsx`) keeps its design (the owner likes
-it; a redesign was reverted on 2026-12-04): signed-in clients get the
-dashboard strip (active repair, quick actions) above the same page visitors
-see. Its search opens `/services?q=...` with the search applied (Enter or
+it; a redesign was reverted on 2026-12-04). Signed-in clients see the
+greeting inside the dark hero ("Good evening, Juan. What needs fixing?"), so
+the search stays at the top, and the dashboard strip (active repair, quick
+actions) right under the hero; the rest is the page visitors see (since
+2026-12-10: the strip used to sit above the hero and push the search down).
+Its search opens `/services?q=...` with the search applied (Enter or
 "See all results"); the Services page matches with `lib/search.js`.
 "Top-rated shops" lists only shops that can take a request right now
 (`GET /public/shops?bookable=1`: owner not suspended, an approved service and
 a delivery method; since 2026-12-09).
+
+The Repairs tab (`app/(tabs)/repairs.jsx`) can filter by several status
+groups at once ("Awaiting shop" + "In review"); "All repairs" clears them
+(since 2026-12-10).
 
 ```text
 app/business/
@@ -1191,14 +1198,23 @@ bcryptjs
   January 1, 100 years ago (`MAX_AGE`, both files; since 2026-12-09).
   `components/DateField.jsx` never starts with a day chosen: Confirm stays
   disabled until the user taps a day (it used to save the starting date,
-  e.g. Jan 1, 2000, when nothing was picked).
+  e.g. Jan 1, 2000, when nothing was picked). Since 2026-12-10 dates use its
+  own month calendar: the arrows, the year list and the month list never go
+  outside `minDate`..`maxDate` (a birthday lists only the allowed years; a
+  repair date can't go before today), and days outside it can't be tapped.
+  Times still use react-native-ui-datepicker's wheels.
 * **Email sign-up** (`app/(auth)/signup.jsx`) is one question per screen:
   name, birthday, barangay, mobile, email (`POST /auth/signup/start` sends
   the code; disposable and non-existent domains are refused by
   `accountEmailProblem` in `server/utils/emailChecks.js`), code
   (`POST /auth/signup/verify` checks it without using it up), then password
   and terms (`POST /auth/register` checks the code again). Server errors
-  carry `field`, and the screen jumps to that step.
+  carry `field`, and the screen jumps to that step. On the last step the
+  verified email is plain text with "Change", not a field (2026-12-10).
+* **Mobile numbers are NOT verified yet** (decided 2026-12-10: "not now").
+  Text-message codes are built (`server/utils/sms.js`, Semaphore, untested)
+  and switch on for sign-up when `SEMAPHORE_API_KEY` is set; "Finish setting
+  up" (Google accounts) has no phone check at all.
 * **Google** (`components/GoogleSignInButton.jsx`, on sign-in and sign-up):
   `POST /auth/google-login` only accepts an email Google has verified and
   creates a role 1 account with no password (`password_hash = ''`). Web
@@ -2022,6 +2038,11 @@ Endpoints (all `authRequired`, owner-only):
   "AI_PAUSED", shops, handoff }` (the app shows a pop-up with those shops and
   a Home button).
   OpenAI failures: `503 { code: "AI_UNAVAILABLE" }` with a friendly message.
+  When the OpenAI account has no credits left (`insufficient_quota` /
+  `credit_balance_exhausted`; it happened 2026-12-09): `503 { code:
+  "AI_OFFLINE", shops, handoff }`, and the app shows "The assistant isn't
+  available right now" with the shops that match the chat. Fix: add credits
+  in the OpenAI billing settings.
 * `POST /ai/shops { conversation_id? }`: shops for "Talk to a shop instead",
   without calling OpenAI.
 * `PUT /ai/messages/:id/feedback { feedback: "UP" | "DOWN" | null }`.
@@ -2169,6 +2190,9 @@ XENDIT_SECRET_KEY
 XENDIT_WEBHOOK_TOKEN
 XENDIT_SUCCESS_URL
 XENDIT_FAILURE_URL
+
+SEMAPHORE_API_KEY     (optional: turns on text-message codes at sign-up; not set = numbers not verified)
+SEMAPHORE_SENDER_NAME (optional)
 ```
 
 Do not print secret values in logs, documentation, chat output, or source files.
@@ -3093,7 +3117,19 @@ The specification fields per type, and which are required, live in
 display); keep them in sync. Since 2026-12-03 only brand and model are
 required (a desktop only its model; custom builds have no brand); the rest is
 under "More details (optional)" in `components/DeviceFormModal.jsx`. There's
-no nickname field: `devices.name` becomes brand + model. Repair requests require the device to belong to
+no nickname field: `devices.name` becomes brand + model.
+Since 2026-12-10 (QA) the form guides people so they don't have to search the
+web: no colour; the brand is picked from a list for the type ("Other brand"
+to type one; desktops can be "Custom-built"); the model is typed with
+suggestions for that brand; the operating system follows the brand (an Apple
+phone is iOS and nothing else can be picked; iPhones/iPads don't ask for RAM);
+each field says where to find it ("Settings > About phone"); and text fields
+only take device text (letters, numbers, - + ( ) / .). Brands, OS rules and
+the text patterns live in `lib/deviceCatalog.js` (also model suggestions and
+tips) and `server/utils/deviceCatalog.js` (the server refuses an OS that
+doesn't match the brand, and saves a listed brand with its listed spelling);
+keep them in sync. Tapping a device photo in the form shows it full size
+(`components/PhotoViewer.jsx`); only "Change photo" replaces it. Repair requests require the device to belong to
 the client and to have a `device_type`. Applied by
 `server/sql/2026-11-23_device_types.sql`.
 

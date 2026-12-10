@@ -72,6 +72,11 @@ async function ownedConversation(conversationId, userId) {
  * in it, or a guess from what the user wrote, or (no chat yet) the best-rated
  * shops for any device.
  */
+// OpenAI refuses every request when the account's credits run out
+// ("insufficient_quota" / "credit_balance_exhausted").
+const outOfCredits = (err) =>
+  err?.type === "insufficient_quota" || ["insufficient_quota", "credit_balance_exhausted"].includes(err?.code);
+
 async function conversationShops(conversationId, userId, pendingText = "") {
   let userText = [];
   if (conversationId) {
@@ -184,6 +189,25 @@ export const analyzeIssue = async (req, res) => {
       console.error("AI ERROR:", { name: err.name, code: err.code, status: err.status, message: err.message });
       await finishUsage(usageId, { ok: false, userId, model: AI_MODEL, conversationId });
       usageId = null;
+      // PixelPatch's OpenAI account has no credits left (added 2026-12-10,
+      // after it ran out): every message would fail, so offer the shops that
+      // match the chat instead of an error. Fixed by adding credits at
+      // platform.openai.com > Settings > Billing.
+      if (outOfCredits(err)) {
+        console.error("AI ERROR: the OpenAI account has no credits left. Add credits in the OpenAI billing settings.");
+        let fallback = { shops: [], handoff: null };
+        try {
+          fallback = await conversationShops(conversationId, userId, text);
+        } catch (shopErr) {
+          console.error("AI shops error:", shopErr.code || shopErr.message);
+        }
+        return res.status(503).json({
+          code: "AI_OFFLINE",
+          error: "The assistant isn't available right now. A repair shop can help you instead.",
+          shops: fallback.shops,
+          handoff: fallback.handoff,
+        });
+      }
       return res.status(503).json({ error: UNAVAILABLE_MESSAGE, code: "AI_UNAVAILABLE" });
     }
 

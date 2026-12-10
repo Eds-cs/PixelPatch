@@ -151,9 +151,10 @@ const repairDevice = (repair) =>
   [repair.device_brand, repair.device_model].filter(Boolean).join(" ") || repair.device_name || "Your device";
 const repairTime = (repair) => new Date(String(repair.updated_at || repair.created_at || "").replace(" ", "T")).getTime() || 0;
 
-// Signed-in dashboard: a greeting, the repair that needs attention, and the
-// four things people do most. Visitors don't see it.
-function Dashboard({ user, repairs, router, isMobile, container }) {
+// Signed-in dashboard, just below the hero: the repair that needs attention
+// and the four things people do most. Visitors don't see it. The greeting is
+// in the hero (since 2026-12-10: above the hero it pushed the search down).
+function Dashboard({ repairs, router, isMobile, container }) {
   const active = (repairs.data ?? [])
     .filter((repair) => !CLOSED_STATUSES.includes(getRepairDisplayStatus(repair.status, repair.decision, repair.client_approved)))
     .sort((a, b) => repairTime(b) - repairTime(a));
@@ -163,11 +164,7 @@ function Dashboard({ user, repairs, router, isMobile, container }) {
   return (
     <View className="border-b border-gray-200 bg-white">
       <View style={[container, { paddingVertical: isMobile ? 20 : 28 }]}>
-        <Text accessibilityRole="header" className="text-2xl font-bold text-gray-900">
-          {greeting()}{user?.first_name ? `, ${user.first_name}` : ""}
-        </Text>
-
-        <View className={`mt-4 ${isMobile ? "gap-3" : "flex-row gap-4"}`}>
+        <View className={isMobile ? "gap-3" : "flex-row gap-4"}>
           {/* The repair that needs attention */}
           <View style={isMobile ? undefined : { flex: 1.3, minWidth: 0 }}>
             {repairs.loading ? (
@@ -204,7 +201,7 @@ function Dashboard({ user, repairs, router, isMobile, container }) {
                 </View>
                 <View className="flex-1">
                   <Text className="text-base font-bold text-gray-900">No repairs in progress</Text>
-                  <Text className="text-sm text-gray-600">Search below or pick a device to get started.</Text>
+                  <Text className="text-sm text-gray-600">Search above or pick a device to get started.</Text>
                 </View>
               </View>
             )}
@@ -444,9 +441,6 @@ export default function Home() {
       keyboardDismissMode="on-drag"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={COLORS.primary} />}
     >
-      {/* Signed-in dashboard */}
-      {isClient ? <Dashboard user={user} repairs={repairs} router={router} isMobile={isMobile} container={container} /> : null}
-
       {/* Hero: one centered search. Raised above the sections below so the
           floating suggestions can overlap them. */}
       <View className="bg-teal-950" style={{ zIndex: 20 }}>
@@ -454,8 +448,17 @@ export default function Home() {
           <View style={{ width: "100%", maxWidth: 720, alignSelf: "center", zIndex: 20 }} className="items-center">
             {/* Just the heading and the search: no label pill or subtitle,
                 to keep the top of the page simple. */}
+            {/* Signed in, the hero greets the person, so the search stays at
+                the top of the page. */}
             <Text accessibilityRole="header" className={`text-center font-extrabold leading-tight text-white ${isMobile ? "text-3xl" : "text-5xl"}`}>
-              {isClient ? "What needs fixing?" : <>Device repair, <Text className="text-amber-400">made simple.</Text></>}
+              {isClient ? (
+                <>
+                  <Text className="text-teal-200">{greeting()}{user?.first_name ? `, ${user.first_name}` : ""}.</Text>
+                  {"\n"}What needs fixing?
+                </>
+              ) : (
+                <>Device repair, <Text className="text-amber-400">made simple.</Text></>
+              )}
             </Text>
 
             {/* The search box; its suggestions float just below it. */}
@@ -600,6 +603,9 @@ export default function Home() {
           </View>
         </View>
       </View>
+
+      {/* Signed-in dashboard, right under the search */}
+      {isClient ? <Dashboard repairs={repairs} router={router} isMobile={isMobile} container={container} /> : null}
 
       {/* Trust strip */}
       <View className="border-b border-gray-200 bg-white">
