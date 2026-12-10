@@ -109,7 +109,7 @@ docker compose restart api       # restart the backend
   ```
   (Enter your `DB_ROOT_PASS` when asked.)
 - **Xendit:** set the webhook URL in the Xendit dashboard to `https://<SITE_ADDRESS>/api/webhooks/xendit`, with the same token as `XENDIT_WEBHOOK_TOKEN`.
-- **Google sign-in:** in Google Cloud → Credentials, add `https://<SITE_ADDRESS>` to the web client's authorized JavaScript origins.
+- **Google sign-in:** in Google Cloud → APIs & Services → Credentials → the web client (the ID in `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`), add `https://<SITE_ADDRESS>` to BOTH **Authorized JavaScript origins** and **Authorized redirect URIs**, exactly like that: no path, no slash at the end (the web sign-in sends the site's address as its redirect URI). Missing the redirect URI shows "Error 400: redirect_uri_mismatch". Do this again whenever the site address changes.
 - **Phone app:** set `EXPO_PUBLIC_API_URL=https://<SITE_ADDRESS>` in the project's root `.env` before building or running the app.
 
 ## Updating the live site

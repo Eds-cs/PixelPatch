@@ -10,7 +10,7 @@
 // No account exists until the email is proven. Everything stays in this
 // screen's state, so going back never loses what was typed.
 import { useEffect, useRef, useState } from "react";
-import { BackHandler, Platform, Text, View } from "react-native";
+import { BackHandler, Platform, Text, TextInput, View } from "react-native";
 import { Link, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -574,15 +574,37 @@ export default function SignUp() {
       <>
         <Heading title="Create a password" subtitle="Use at least 8 characters. A mix of letters, numbers and symbols is safest." />
         {formError}
-        {/* Lets password managers save the email with the new password. */}
-        <TextField
-          label="Email"
-          value={email}
-          editable={false}
-          autoComplete="username"
-          maxLength={LIMITS.email}
-          className="opacity-70"
-        />
+        {/* The verified email, as text: it can't be edited or selected like a
+            field (QA 2026-12-10). "Change" goes back to the email step. */}
+        <View className="mb-4 flex-row flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2.5">
+          <View className="min-w-0 flex-1 flex-row items-center gap-2">
+            <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
+            <Text numberOfLines={1} selectable={false} className="min-w-0 flex-1 text-sm text-gray-800" style={{ userSelect: "none" }}>
+              {email}
+            </Text>
+          </View>
+          <Text
+            onPress={() => { setErrors({}); setStep(5); }}
+            accessibilityRole="button"
+            accessibilityLabel="Use a different email"
+            className="py-2 text-sm font-semibold text-primary"
+          >
+            Change
+          </Text>
+        </View>
+        {/* Web only: a hidden username field, so password managers save the
+            email with the new password. */}
+        {Platform.OS === "web" ? (
+          <TextInput
+            value={email}
+            editable={false}
+            autoComplete="username"
+            aria-hidden
+            tabIndex={-1}
+            importantForAutofill="yes"
+            style={{ display: "none" }}
+          />
+        ) : null}
         <PasswordField
           label="Password"
           value={form.password}
